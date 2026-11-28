@@ -1,5 +1,12 @@
 package Control;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream; // clases para leer y escribir archivos y objetos
+
 import java.util.ArrayList;
 import java.util.List;
 import Logica.Etiqueta;
@@ -21,8 +28,10 @@ public class ControlRecetas {
 	private List<Etiqueta> etiquetas;
 	private List<Utensilio> utensilios;
 	private Filtrar estrategiaFiltro; // [Axel] Estrategia activa para aplicar filtros
+        private static ControlRecetas instance; //para el singleton
+        private static final String ARCHIVO = "datos.dat"; //esto guarda el nombre del archivo en un solo lugar, está en la carpeta del proyecto.
 	
-	public ControlRecetas(List<Ingrediente> ingredientes, List<Receta> recetas, List<Etiqueta> etiquetas,
+	private ControlRecetas(List<Ingrediente> ingredientes, List<Receta> recetas, List<Etiqueta> etiquetas,
 			List<Utensilio> utensilios) {
 		super();
 		this.ingredientes = ingredientes;
@@ -30,7 +39,54 @@ public class ControlRecetas {
 		this.etiquetas = etiquetas;
 		this.utensilios = utensilios;
 	}
-	
+	public static ControlRecetas getInstance() { //para crear las cuestiones por primera vez vacías
+		if (instance == null) {
+			instance = new ControlRecetas(new ArrayList<>(), new ArrayList<>(),
+					new ArrayList<>(), new ArrayList<>());
+			instance.cargar();
+			Runtime.getRuntime().addShutdownHook(new Thread(() -> instance.guardar()));
+		}
+		return instance;
+                
+               
+	}
+        
+      
+        @SuppressWarnings("unchecked")
+        private void cargar() {
+            File archivo = new File(ARCHIVO);
+            if (!archivo.exists()) {
+                    return;
+            }
+            try (ObjectInputStream in = new ObjectInputStream(new FileInputStream(archivo))) {
+                    ingredientes = (List<Ingrediente>) in.readObject();
+                    utensilios = (List<Utensilio>) in.readObject();
+                    etiquetas = (List<Etiqueta>) in.readObject();
+                    recetas = (List<Receta>) in.readObject();
+            } catch (IOException | ClassNotFoundException e) {
+                    System.err.println("No se pudo cargar el archivo de datos: " + e.getMessage());
+                    ingredientes = new ArrayList<>();
+                    utensilios = new ArrayList<>();
+                    etiquetas = new ArrayList<>();
+                    recetas = new ArrayList<>();
+                    File respaldo = new File(ARCHIVO + ".bak");
+                    respaldo.delete();
+                    archivo.renameTo(respaldo);
+            }
+        }
+            
+            
+        private void guardar() {
+            try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(ARCHIVO))) {
+                    out.writeObject(ingredientes);
+                    out.writeObject(utensilios);
+                    out.writeObject(etiquetas);
+                    out.writeObject(recetas);
+            } catch (IOException e) {
+                    System.err.println("No se pudo guardar el archivo de datos: " + e.getMessage());
+            }
+        }
+
 	public void addReceta(String nombre, Double tiempo, Integer porciones, String procedimiento,
 			List<Image> fotos, Dificultad dificultad, List<Utensilio> utensilios,
 			List<Etiqueta> etiquetas, List<Linea> lineas) throws RecetaNoValidaException{
@@ -66,8 +122,20 @@ public class ControlRecetas {
 		} else throw new RecetaNoExisteException("La receta no existe.");
 		//RecetaNoExisteException es una excepcion propia que está en el package excepciones
 	}
-	
-	public List<Ingrediente> verListaIngredientes() {
+        public List<Receta> verListaRecetas() {
+            return recetas;
+	}
+        
+        
+        public void borrarReceta(int pos) throws RecetaNoExisteException {
+            if (!verificarExistenciaReceta(pos)) {
+		throw new RecetaNoExisteException("La receta no existe.");
+		}
+            recetas.remove(pos);
+            limpiarEtiquetasSinUso();
+	}
+        
+	public List<Ingrediente> verListaIngredientes() { //devuelve la lista de recetas para que las ventanas la muestren
 		return ingredientes;
 	}
 	public void addIngrediente(String nombre) throws Exception {
@@ -148,9 +216,9 @@ public class ControlRecetas {
 	
 	private boolean verificarItemUsado(Item item, int caso) { //como ingrediente y utensilio son Item, se hace solo un metodo
 															  //para revisar que son usados o no
-		if (caso == 1) {
-			for (Receta r : recetas) {
-				List<Linea> temp = r.getLineas();
+            if (caso == 1) {
+		for (Receta r : recetas) {
+                    List<Linea> temp = r.getLineas();
 				for (Linea l : temp) {
 					if (l.getIngrediente() == item)
 						return true;
@@ -169,7 +237,7 @@ public class ControlRecetas {
 	}
 	
 	private boolean verificarExistenciaReceta(int pos) {
-		return true;
+            return pos >= 0 && pos < recetas.size(); //solo da true si la posición está entre 0 y el tamaño de la lista, con esto verReceta ya lanza bien su RecetaNoExisteException
 	}
 
 	// [Axel] Asigna la estrategia de filtrado actual
