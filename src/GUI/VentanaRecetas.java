@@ -66,6 +66,7 @@ public class VentanaRecetas extends JFrame {
 	private void inicializarComponentes() {
 		add(crearPanelBotones(), BorderLayout.NORTH);
 		add(crearPanelTabla(), BorderLayout.CENTER);
+		add(crearPanelInferior(), BorderLayout.SOUTH);
 	}
 
 	private JPanel crearPanelBotones() {
@@ -254,6 +255,18 @@ public class VentanaRecetas extends JFrame {
 		boton.setEnabled(disponible);
 		boton.setBackground(disponible ? AMARILLO : AMARILLO_APAGADO);
 		boton.setForeground(disponible ? OSCURO : GRIS_TEXTO);
+	}
+	
+	//barra de abajo con el botón para cerrar esta ventana y volver al menú
+	private JPanel crearPanelInferior() {
+		JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 15, 12));
+		panel.setBackground(ROJO);
+
+		JButton btnVolver = crearBoton("Volver");
+		btnVolver.addActionListener(e -> dispose());
+
+		panel.add(btnVolver);
+		return panel;
 	}
 
 	// Devuelve la posición de la única receta marcada, o -1 (y avisa) si no hay exactamente una

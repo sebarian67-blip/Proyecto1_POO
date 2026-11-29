@@ -26,6 +26,8 @@ public class VentanaPrincipal extends JFrame {
 	// Guardan la ventana que ya está abierta, para no abrir una segunda igual
 	private VentanaRecetas ventanaRecetas;
 	private VentanaQueCocinar ventanaQueCocinar;
+	private VentanaIngredientes ventanaIngredientes;
+	private VentanaUtensilios ventanaUtensilios;
 
 	private JButton btnQueCocinar;
 	private JButton btnRecetas;
@@ -67,8 +69,8 @@ public class VentanaPrincipal extends JFrame {
 
 		btnQueCocinar.addActionListener(e -> abrirQueCocinar());
 		btnRecetas.addActionListener(e -> abrirRecetas());
-		btnAlacena.addActionListener(e -> Mensajes.info(this, "La pantalla de alacena aún no está disponible."));
-		btnUtensilios.addActionListener(e -> Mensajes.info(this, "La pantalla de utensilios aún no está disponible."));
+		btnAlacena.addActionListener(e -> abrirAlacena());
+		btnUtensilios.addActionListener(e -> abrirUtensilios());
 
 		botones.add(btnQueCocinar);
 		botones.add(btnRecetas);
@@ -128,6 +130,26 @@ public class VentanaPrincipal extends JFrame {
 		} else {
 			ventanaQueCocinar.setState(JFrame.NORMAL);
 			ventanaQueCocinar.toFront();
+		}
+	}
+
+	private void abrirAlacena() {
+		if (ventanaIngredientes == null || !ventanaIngredientes.isDisplayable()) {
+			ventanaIngredientes = new VentanaIngredientes(control);
+			ventanaIngredientes.setVisible(true);
+		} else {
+			ventanaIngredientes.setState(JFrame.NORMAL);
+			ventanaIngredientes.toFront();
+		}
+	}
+
+	private void abrirUtensilios() {
+		if (ventanaUtensilios == null || !ventanaUtensilios.isDisplayable()) {
+			ventanaUtensilios = new VentanaUtensilios(control);
+			ventanaUtensilios.setVisible(true);
+		} else {
+			ventanaUtensilios.setState(JFrame.NORMAL);
+			ventanaUtensilios.toFront();
 		}
 	}
 }

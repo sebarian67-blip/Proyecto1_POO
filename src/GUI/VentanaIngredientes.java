@@ -1,6 +1,7 @@
 package GUI;
 import Control.ControlRecetas;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.util.ArrayList;
@@ -26,6 +27,10 @@ public class VentanaIngredientes extends JFrame{
 	 * 
 	 */
 	private static final long serialVersionUID = 1L;
+	private static final Color ROJO = new Color(218, 41, 28);
+	private static final Color AMARILLO = new Color(255, 199, 44);
+	private static final Color OSCURO = new Color(39, 37, 31);
+	private static final Color BLANCO = Color.WHITE;
 	private ControlRecetas control;
 	private DefaultListModel<String> modeloLista;
 	private JList<String> listaIngredientes;
@@ -42,7 +47,7 @@ public class VentanaIngredientes extends JFrame{
 	public VentanaIngredientes(ControlRecetas control) {
 		this.control = control; //esto tambien es temporal
 		setTitle("Ingredientes");
-		setSize(600, 750);
+		setSize(640, 460);
 		setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 		setLocationRelativeTo(null);
 		crearInterfaz();
@@ -77,9 +82,35 @@ public class VentanaIngredientes extends JFrame{
 
 		add(panelBotones, BorderLayout.SOUTH);
 
+		getContentPane().setBackground(BLANCO);
+		header.setFont(new Font("Arial", Font.BOLD, 20));
+		header.setOpaque(true);
+		header.setBackground(ROJO);
+		header.setForeground(BLANCO);
+		listaIngredientes.setFont(new Font("Arial", Font.PLAIN, 16));
+		listaIngredientes.setBackground(BLANCO);
+		listaIngredientes.setForeground(OSCURO);
+		listaIngredientes.setSelectionBackground(AMARILLO);
+		listaIngredientes.setSelectionForeground(OSCURO);
+		scroll.getViewport().setBackground(BLANCO);
+		panelBotones.setBackground(ROJO);
+		estilizarBoton(botonAgregar);
+		estilizarBoton(botonEditar);
+		estilizarBoton(botonEliminar);
+		estilizarBoton(botonDisponible);
+		estilizarBoton(botonVolver);
 
 		
 	}	
+	private void estilizarBoton(JButton boton) {
+		boton.setFont(new Font("Arial", Font.BOLD, 15));
+		boton.setBackground(AMARILLO);
+		boton.setForeground(OSCURO);
+		boton.setOpaque(true);
+		boton.setContentAreaFilled(true);
+		boton.setBorderPainted(false);
+		boton.setFocusPainted(false);
+	}
 	public void actualizarLista() {
 		modeloLista.clear();
 		if (control == null) {
@@ -101,6 +132,7 @@ public class VentanaIngredientes extends JFrame{
 		botonEditar.addActionListener(e->Editar());
 		botonEliminar.addActionListener(e->Eliminar());
 		botonDisponible.addActionListener(e->CambiarDisponible());
+		botonVolver.addActionListener(e -> dispose());
 
 	}
 	

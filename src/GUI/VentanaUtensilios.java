@@ -1,6 +1,7 @@
 package GUI;
 import Control.ControlRecetas;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.util.ArrayList;
@@ -26,6 +27,10 @@ public class VentanaUtensilios extends JFrame{
 	 * 
 	 */
 	private static final long serialVersionUID = 1L;
+	private static final Color ROJO = new Color(218, 41, 28);
+	private static final Color AMARILLO = new Color(255, 199, 44);
+	private static final Color OSCURO = new Color(39, 37, 31);
+	private static final Color BLANCO = Color.WHITE;
 	private ControlRecetas control;
 	private DefaultListModel<String> modeloLista;
 	private JList<String> listaUtensilios;
@@ -42,7 +47,7 @@ public class VentanaUtensilios extends JFrame{
 	public VentanaUtensilios(ControlRecetas control) {
 		this.control = control; //esto tambien es temporal
 		setTitle("Utensilios");
-		setSize(600, 750);
+		setSize(640, 460);
 		setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 		setLocationRelativeTo(null);
 		crearInterfaz();
@@ -77,9 +82,35 @@ public class VentanaUtensilios extends JFrame{
 
 		add(panelBotones, BorderLayout.SOUTH);
 
+		getContentPane().setBackground(BLANCO);
+		header.setFont(new Font("Arial", Font.BOLD, 20));
+		header.setOpaque(true);
+		header.setBackground(ROJO);
+		header.setForeground(BLANCO);
+		listaUtensilios.setFont(new Font("Arial", Font.PLAIN, 16));
+		listaUtensilios.setBackground(BLANCO);
+		listaUtensilios.setForeground(OSCURO);
+		listaUtensilios.setSelectionBackground(AMARILLO);
+		listaUtensilios.setSelectionForeground(OSCURO);
+		scroll.getViewport().setBackground(BLANCO);
+		panelBotones.setBackground(ROJO);
+		estilizarBoton(botonAgregar);
+		estilizarBoton(botonEditar);
+		estilizarBoton(botonEliminar);
+		estilizarBoton(botonDisponible);
+		estilizarBoton(botonVolver);
 
 		
 	}	
+	private void estilizarBoton(JButton boton) {
+		boton.setFont(new Font("Arial", Font.BOLD, 15));
+		boton.setBackground(AMARILLO);
+		boton.setForeground(OSCURO);
+		boton.setOpaque(true);
+		boton.setContentAreaFilled(true);
+		boton.setBorderPainted(false);
+		boton.setFocusPainted(false);
+	}
 	public void actualizarLista() {
 		modeloLista.clear();
 		if (control == null) {
@@ -101,6 +132,7 @@ public class VentanaUtensilios extends JFrame{
 		botonEditar.addActionListener(e->Editar());
 		botonEliminar.addActionListener(e->Eliminar());
 		botonDisponible.addActionListener(e->CambiarDisponible());
+		botonVolver.addActionListener(e -> dispose());
 
 	}
 	
@@ -179,18 +211,5 @@ public class VentanaUtensilios extends JFrame{
 			JOptionPane.showMessageDialog(this, e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
 		}
 	}
-	//**************************QUITAR*************************************ESTO ES TEMPORAL PARA PROBAR EL FUNCIONAMIENTO DE ESTE CHUNCHE
-	public static void main(String[] args) {
-	    javax.swing.SwingUtilities.invokeLater(() -> {
-	        ControlRecetas controlPrueba = new ControlRecetas();
-	        try {
-	        	String temp1 = "Tenedor";
-	            controlPrueba.addUtensilio(temp1);
-	        } catch (Exception e) {
-	            e.printStackTrace();
-	        }
-	        VentanaUtensilios ventana = new VentanaUtensilios(controlPrueba);
-	        ventana.setVisible(true);
-	    });
-	}
+
 }
