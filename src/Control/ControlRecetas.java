@@ -1,5 +1,6 @@
 package Control;
 
+import java.util.LinkedList;
 import java.util.List;
 import Logica.Etiqueta;
 import Logica.Ingrediente;
@@ -19,13 +20,11 @@ public class ControlRecetas {
 	private List<Etiqueta> etiquetas;
 	private List<Utensilio> utensilios;
 	
-	public ControlRecetas(List<Ingrediente> ingredientes, List<Receta> recetas, List<Etiqueta> etiquetas,
-			List<Utensilio> utensilios) {
-		super();
-		this.ingredientes = ingredientes;
-		this.recetas = recetas;
-		this.etiquetas = etiquetas;
-		this.utensilios = utensilios;
+	public ControlRecetas() {
+		this.ingredientes = new LinkedList<>();
+		this.recetas = new LinkedList<>();
+		this.etiquetas = new LinkedList<>();
+		this.utensilios = new LinkedList<>();
 	}
 	
 	public void addReceta(String nombre, Double tiempo, Integer porciones, String procedimiento,
@@ -70,9 +69,12 @@ public class ControlRecetas {
 	public void addIngrediente(String nombre) throws Exception {
 		if (revisarNull(nombre))
 			throw new Exception("Nombre no valido");
-		Ingrediente ingrediente = new Ingrediente(nombre.trim());
-		if (ingredientes.contains(ingrediente))
-			throw new Exception("El ingrediente ya existe");
+		String limpio = nombre.trim();
+		for (Ingrediente i : ingredientes) {
+			if (i.getNombre() != null && i.getNombre().trim().equalsIgnoreCase(limpio))
+				throw new Exception("El ingrediente ya existe");
+		}
+		Ingrediente ingrediente = new Ingrediente(limpio);
 		ingredientes.add(ingrediente);
 	}
 	
@@ -107,7 +109,12 @@ public class ControlRecetas {
 	public void addUtensilio(String nombre) throws Exception {
 		if (revisarNull(nombre))
 			throw new Exception ("Nombre del Utensilio no valido");
-		Utensilio temp = new Utensilio(nombre);
+		String limpio = nombre.trim();
+		for (Utensilio u : utensilios) {
+			if (u.getNombre() != null && u.getNombre().trim().equalsIgnoreCase(limpio))
+				throw new Exception("El utensilio ya esta");
+		}
+		Utensilio temp = new Utensilio(limpio);
 		utensilios.add(temp);
 	}
 	
@@ -134,7 +141,7 @@ public class ControlRecetas {
 	
 	//AQUI VAN PAR REVISAR LA VALIDES DE LAS COSAS CON BOOLEANOS
 	private boolean revisarNull(String texto) {
-		return texto == null || texto == "" || texto == " ";
+		return texto == null || texto.trim().isEmpty();
 	}
 	
 	private boolean verificarExistenciaIngrediente(int pos) {

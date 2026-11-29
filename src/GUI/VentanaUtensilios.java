@@ -120,7 +120,7 @@ public class VentanaUtensilios extends JFrame{
 			return;
 		}
 		try {
-			control.editUtensilio(pos, nombre.trim());
+			control.editUtensilio(pos, nombre);
 			actualizarLista();
 		} catch (Exception e) {
 			JOptionPane.showMessageDialog(this, e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
@@ -173,7 +173,7 @@ public class VentanaUtensilios extends JFrame{
 			return;
 		}
 		try {
-			control.addUtensilio(nombre.trim());
+			control.addUtensilio(nombre);
 			actualizarLista();
 		} catch (Exception e) {
 			JOptionPane.showMessageDialog(this, e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
@@ -182,15 +182,10 @@ public class VentanaUtensilios extends JFrame{
 	//**************************QUITAR*************************************ESTO ES TEMPORAL PARA PROBAR EL FUNCIONAMIENTO DE ESTE CHUNCHE
 	public static void main(String[] args) {
 	    javax.swing.SwingUtilities.invokeLater(() -> {
-	        ControlRecetas controlPrueba = new ControlRecetas(
-	                new ArrayList<>(),
-	                new ArrayList<>(),
-	                new ArrayList<>(),
-	                new ArrayList<>()
-	        );
+	        ControlRecetas controlPrueba = new ControlRecetas();
 	        try {
-	            controlPrueba.addUtensilio("Tenedor");
-	            controlPrueba.addUtensilio("Cuchara");
+	        	String temp1 = "Tenedor";
+	            controlPrueba.addUtensilio(temp1);
 	        } catch (Exception e) {
 	            e.printStackTrace();
 	        }
