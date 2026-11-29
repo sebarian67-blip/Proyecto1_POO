@@ -141,8 +141,13 @@ public class ControlRecetas {
 	public void addIngrediente(String nombre) throws Exception {
 		if (revisarNull(nombre))
 			throw new Exception("Nombre no valido");
-		Ingrediente ingredientre = new Ingrediente(nombre);
-		ingredientes.add(ingredientre);
+		String limpio = nombre.trim();
+		for (Ingrediente i : ingredientes) {
+			if (i.getNombre() != null && i.getNombre().trim().equalsIgnoreCase(limpio))
+				throw new Exception("El ingrediente ya existe");
+		}
+		Ingrediente ingrediente = new Ingrediente(limpio);
+		ingredientes.add(ingrediente);
 	}
 	
 	public void editarIngrediente(int pos, String nombre) throws Exception {
@@ -176,7 +181,12 @@ public class ControlRecetas {
 	public void addUtensilio(String nombre) throws Exception {
 		if (revisarNull(nombre))
 			throw new Exception ("Nombre del Utensilio no valido");
-		Utensilio temp = new Utensilio(nombre);
+		String limpio = nombre.trim();
+		for (Utensilio u : utensilios) {
+			if (u.getNombre() != null && u.getNombre().trim().equalsIgnoreCase(limpio))
+				throw new Exception("El utensilio ya esta");
+		}
+		Utensilio temp = new Utensilio(limpio);
 		utensilios.add(temp);
 	}
 	
@@ -203,7 +213,7 @@ public class ControlRecetas {
 	
 	//AQUI VAN PAR REVISAR LA VALIDES DE LAS COSAS CON BOOLEANOS
 	private boolean revisarNull(String texto) {
-		return texto == null || texto == "" || texto == " ";
+		return texto == null || texto.trim().isEmpty();
 	}
 	
 	private boolean verificarExistenciaIngrediente(int pos) {
@@ -211,7 +221,7 @@ public class ControlRecetas {
 	}
 	
 	private boolean verificarExisnteciaUtensilios(int pos) {
-		return pos >= 0 && pos < ingredientes.size();
+		return pos >= 0 && pos < utensilios.size();
 	}
 	
 	private boolean verificarItemUsado(Item item, int caso) { //como ingrediente y utensilio son Item, se hace solo un metodo
