@@ -284,7 +284,8 @@ public class VentanaRecetas extends JFrame {
 	}
 
 	private void agregarReceta() {
-		Mensajes.info(this, "La pantalla para agregar recetas aún no está disponible.");
+		VentanaReceta ventana = new VentanaReceta(control, null, VentanaReceta.Modo.AGREGAR);
+		ventana.setVisible(true);
 	}
 
 	private void eliminarRecetas() {
