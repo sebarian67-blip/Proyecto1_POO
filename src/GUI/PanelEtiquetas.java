@@ -3,7 +3,12 @@ package GUI;
 import Control.ControlRecetas;
 import Logica.Etiqueta;
 import java.awt.BorderLayout;
+
+import java.awt.Color;
+
 import java.awt.FlowLayout;
+import java.awt.Font;
+
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.BorderFactory;
@@ -14,7 +19,17 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 
+import javax.swing.border.TitledBorder;
+
+
 public class PanelEtiquetas extends JPanel {
+
+	private static final Color ROJO = new Color(218, 41, 28);
+	private static final Color AMARILLO = new Color(255, 199, 44);
+	private static final Color OSCURO = new Color(39, 37, 31);
+	private static final Color BLANCO = Color.WHITE;
+	private static final Color AMARILLO_APAGADO = new Color(255, 236, 179);
+	private static final Color GRIS_TEXTO = new Color(140, 140, 140);
 
 	private JList<String> listaEtiquetas;
 	private DefaultListModel<String> modeloEtiquetas;
@@ -40,15 +55,36 @@ public class PanelEtiquetas extends JPanel {
 
 	private void inicializarComponentes() {
 		setLayout(new BorderLayout(5, 5));
-		setBorder(BorderFactory.createTitledBorder("Etiquetas"));
+
+		TitledBorder borde = BorderFactory.createTitledBorder("Etiquetas");
+		borde.setTitleColor(ROJO);
+		borde.setTitleFont(new Font("Arial", Font.BOLD, 14));
+		setBorder(borde);
+		setBackground(BLANCO);
 
 		modeloEtiquetas = new DefaultListModel<>();
 		listaEtiquetas = new JList<>(modeloEtiquetas);
-		add(new JScrollPane(listaEtiquetas), BorderLayout.CENTER);
+
+		listaEtiquetas.setFont(new Font("Arial", Font.PLAIN, 14));
+		listaEtiquetas.setBackground(BLANCO);
+		listaEtiquetas.setForeground(OSCURO);
+		listaEtiquetas.setSelectionBackground(AMARILLO);
+		listaEtiquetas.setSelectionForeground(OSCURO);
+		JScrollPane scroll = new JScrollPane(listaEtiquetas);
+		scroll.getViewport().setBackground(BLANCO);
+		add(scroll, BorderLayout.CENTER);
+
 
 		JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.CENTER, 5, 0));
+
+		panelBotones.setBackground(BLANCO);
+
 		btnEliminar = new JButton("-");
 		btnAgregar = new JButton("+");
+
+		estilizarBoton(btnEliminar);
+		estilizarBoton(btnAgregar);
+
 
 		btnAgregar.addActionListener(e -> agregarEtiqueta());
 		btnEliminar.addActionListener(e -> eliminarEtiquetaSeleccionada());
@@ -57,6 +93,24 @@ public class PanelEtiquetas extends JPanel {
 		panelBotones.add(btnAgregar);
 		add(panelBotones, BorderLayout.SOUTH);
 	}
+
+
+	private void estilizarBoton(JButton boton) {
+		boton.setFont(new Font("Arial", Font.BOLD, 15));
+		boton.setBackground(AMARILLO);
+		boton.setForeground(OSCURO);
+		boton.setOpaque(true);
+		boton.setContentAreaFilled(true);
+		boton.setBorderPainted(false);
+		boton.setFocusPainted(false);
+	}
+
+	private void cambiarEstado(JButton boton, boolean disponible) {
+		boton.setEnabled(disponible);
+		boton.setBackground(disponible ? AMARILLO : AMARILLO_APAGADO);
+		boton.setForeground(disponible ? OSCURO : GRIS_TEXTO);
+	}
+
 
 	public void setControl(ControlRecetas control) {
 		this.control = control;
@@ -90,8 +144,9 @@ public class PanelEtiquetas extends JPanel {
 	public void setEditable(boolean editable) {
 		this.editable = editable;
 		listaEtiquetas.setEnabled(editable);
-		btnAgregar.setEnabled(editable);
-		btnEliminar.setEnabled(editable);
+
+		cambiarEstado(btnAgregar, editable);
+		cambiarEstado(btnEliminar, editable);
 	}
 
 	private void agregarEtiqueta() {

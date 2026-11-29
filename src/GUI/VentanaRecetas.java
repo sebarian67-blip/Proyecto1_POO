@@ -5,17 +5,24 @@ import Excepciones.RecetaNoExisteException;
 import Logica.Receta;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
-import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableCellRenderer;
 
 public class VentanaRecetas extends JFrame {
 
@@ -24,6 +31,10 @@ public class VentanaRecetas extends JFrame {
 	private static final Color AMARILLO = new Color(255, 199, 44);
 	private static final Color OSCURO = new Color(39, 37, 31);
 	private static final Color BLANCO = Color.WHITE;
+
+	// Colores de un botón que no está disponible
+	private static final Color AMARILLO_APAGADO = new Color(255, 236, 179);
+	private static final Color GRIS_TEXTO = new Color(140, 140, 140);
 
 	private ControlRecetas control;
 
@@ -34,6 +45,7 @@ public class VentanaRecetas extends JFrame {
 
 	private JTable tablaRecetas;
 	private DefaultTableModel modeloTabla;
+	private JCheckBox chkTodas; // la cajita del encabezado que marca o desmarca todas
 
 	public VentanaRecetas() {
 		control = ControlRecetas.getInstance();
@@ -43,13 +55,14 @@ public class VentanaRecetas extends JFrame {
 	}
 
 	private void configurarVentana() {
-		setTitle("Recetas Espectaculares (RECETAS)");
+		setTitle("Recetta777 (RECETAS)");
 		setSize(640, 460);
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE); // solo cierra esta ventana, no la aplicación
 		setLayout(new BorderLayout());
 	}
 
+	// Primero se crean los botones y después la tabla, porque la tabla los actualiza
 	private void inicializarComponentes() {
 		add(crearPanelBotones(), BorderLayout.NORTH);
 		add(crearPanelTabla(), BorderLayout.CENTER);
@@ -65,7 +78,7 @@ public class VentanaRecetas extends JFrame {
 		btnVer = crearBoton("Ver");
 
 		btnAgregar.addActionListener(e -> agregarReceta());
-		btnEliminar.addActionListener(e -> eliminarReceta());
+		btnEliminar.addActionListener(e -> eliminarRecetas());
 		btnEditar.addActionListener(e -> editarReceta());
 		btnVer.addActionListener(e -> verReceta());
 
@@ -81,25 +94,77 @@ public class VentanaRecetas extends JFrame {
 		panel.setBackground(BLANCO);
 		panel.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
 
-		modeloTabla = new DefaultTableModel(new Object[] {"Receta", "Dificultad", "Tiempo"}, 0) {
+		// La primera columna es la cajita. Ninguna celda se edita de forma directa:
+		// las cajitas se marcan con el click que captura el MouseAdapter de más abajo
+		modeloTabla = new DefaultTableModel(new Object[] {"", "Receta", "Dificultad", "Tiempo"}, 0) {
+			@Override
+			public Class<?> getColumnClass(int columna) {
+				return columna == 0 ? Boolean.class : String.class;
+			}
+
 			@Override
 			public boolean isCellEditable(int fila, int columna) {
 				return false;
 			}
 		};
+		// cada vez que se marca o desmarca una cajita se revisa qué botones quedan disponibles
+		modeloTabla.addTableModelListener(e -> actualizarBotones());
 
-		tablaRecetas = new JTable(modeloTabla);
-		tablaRecetas.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+		// las filas marcadas se pintan de amarillo, las demás de blanco
+		tablaRecetas = new JTable(modeloTabla) {
+			@Override
+			public Component prepareRenderer(TableCellRenderer renderer, int fila, int columna) {
+				Component celda = super.prepareRenderer(renderer, fila, columna);
+				boolean marcada = Boolean.TRUE.equals(getValueAt(fila, 0));
+				celda.setBackground(marcada ? AMARILLO : BLANCO);
+				celda.setForeground(OSCURO);
+				return celda;
+			}
+		};
+		tablaRecetas.setRowSelectionAllowed(false); // la selección la llevan las cajitas
 		tablaRecetas.setRowHeight(26);
 		tablaRecetas.setFont(new Font("Arial", Font.PLAIN, 15));
-		tablaRecetas.setForeground(OSCURO);
-		tablaRecetas.setSelectionBackground(AMARILLO);
-		tablaRecetas.setSelectionForeground(OSCURO);
+		tablaRecetas.getColumnModel().getColumn(0).setMinWidth(40);
+		tablaRecetas.getColumnModel().getColumn(0).setMaxWidth(40);
 
 		tablaRecetas.getTableHeader().setFont(new Font("Arial", Font.BOLD, 15));
 		tablaRecetas.getTableHeader().setBackground(ROJO);
 		tablaRecetas.getTableHeader().setForeground(BLANCO);
 		tablaRecetas.getTableHeader().setOpaque(true);
+		tablaRecetas.getTableHeader().setReorderingAllowed(false); // la columna de la cajita no se mueve
+
+		// la cajita del encabezado: aparece marcada cuando todas las recetas están marcadas
+		chkTodas = new JCheckBox();
+		chkTodas.setHorizontalAlignment(SwingConstants.CENTER);
+		chkTodas.setOpaque(true);
+		chkTodas.setBackground(ROJO);
+		tablaRecetas.getColumnModel().getColumn(0).setHeaderRenderer((tabla, valor, seleccionada, foco, fila, columna) -> {
+			chkTodas.setSelected(todasMarcadas());
+			return chkTodas;
+		});
+
+		// un click en el encabezado de la primera columna marca o desmarca todas
+		tablaRecetas.getTableHeader().addMouseListener(new MouseAdapter() {
+			@Override
+			public void mouseClicked(MouseEvent e) {
+				int columna = tablaRecetas.getTableHeader().columnAtPoint(e.getPoint());
+				if (columna == 0) {
+					marcarTodas(!todasMarcadas());
+				}
+			}
+		});
+
+		// un click en cualquier parte de la fila, incluida la cajita, marca o desmarca esa fila
+		tablaRecetas.addMouseListener(new MouseAdapter() {
+			@Override
+			public void mousePressed(MouseEvent e) {
+				int fila = tablaRecetas.rowAtPoint(e.getPoint());
+				if (fila >= 0) {
+					boolean marcada = Boolean.TRUE.equals(modeloTabla.getValueAt(fila, 0));
+					modeloTabla.setValueAt(!marcada, fila, 0);
+				}
+			}
+		});
 
 		JScrollPane scroll = new JScrollPane(tablaRecetas);
 		scroll.getViewport().setBackground(BLANCO);
@@ -121,52 +186,128 @@ public class VentanaRecetas extends JFrame {
 	}
 
 	// La tabla muestra las recetas en el mismo orden que la lista de Control,
-	// así que la fila seleccionada es la posición de la receta.
+	// así que la fila de la tabla es la posición de la receta.
 	private void cargarTabla() {
 		modeloTabla.setRowCount(0);
 		for (Receta receta : control.verListaRecetas()) {
 			String dificultad = receta.getDificultad() != null ? receta.getDificultad().toString() : "-";
-			String tiempo = receta.getTiempo() != null ? receta.getTiempo() + " h" : "-";
-			modeloTabla.addRow(new Object[] {receta.getNombre(), dificultad, tiempo});
+			String tiempo = formatearTiempo(receta.getTiempo());
+			modeloTabla.addRow(new Object[] {false, receta.getNombre(), dificultad, tiempo});
+		}
+		actualizarBotones();
+	}
+
+	// El tiempo de la receta se guarda en horas. Aquí solo se muestra de la forma más clara:
+	// en minutos si dura menos de una hora, en horas si es exacto, o en horas y minutos si es mixto.
+	private String formatearTiempo(Double tiempo) {
+		if (tiempo == null) {
+			return "-";
+		}
+		long minutosTotales = Math.round(tiempo * 60);
+		long horas = minutosTotales / 60;
+		long minutos = minutosTotales % 60;
+		if (horas == 0) {
+			return minutos + " min";
+		}
+		if (minutos == 0) {
+			return horas + " h";
+		}
+		return horas + " h " + minutos + " min";
+	}
+
+	// Devuelve las posiciones de todas las recetas que tienen la cajita marcada, de menor a mayor
+	private List<Integer> obtenerFilasMarcadas() {
+		List<Integer> marcadas = new ArrayList<>();
+		for (int fila = 0; fila < modeloTabla.getRowCount(); fila++) {
+			if (Boolean.TRUE.equals(modeloTabla.getValueAt(fila, 0))) {
+				marcadas.add(fila);
+			}
+		}
+		return marcadas;
+	}
+
+	// Es verdadero solo si hay recetas y todas están marcadas
+	private boolean todasMarcadas() {
+		int total = modeloTabla.getRowCount();
+		return total > 0 && obtenerFilasMarcadas().size() == total;
+	}
+
+	// Marca o desmarca la cajita de todas las recetas
+	private void marcarTodas(boolean marcar) {
+		for (int fila = 0; fila < modeloTabla.getRowCount(); fila++) {
+			modeloTabla.setValueAt(marcar, fila, 0);
 		}
 	}
 
-	// Devuelve la fila seleccionada o -1 si no hay ninguna (y avisa al usuario)
-	private int obtenerFilaSeleccionada() {
-		int fila = tablaRecetas.getSelectedRow();
-		if (fila < 0) {
+	// Si hay varias recetas marcadas, los botones que solo funcionan con una se apagan.
+	// Eliminar siempre queda disponible porque sí funciona con varias.
+	private void actualizarBotones() {
+		boolean variasMarcadas = obtenerFilasMarcadas().size() > 1;
+		cambiarEstado(btnAgregar, !variasMarcadas);
+		cambiarEstado(btnEditar, !variasMarcadas);
+		cambiarEstado(btnVer, !variasMarcadas);
+		tablaRecetas.getTableHeader().repaint(); // para que la cajita del encabezado se actualice
+		tablaRecetas.repaint(); // para que se repinte toda la fila y no solo la cajita que cambió
+	}
+
+	private void cambiarEstado(JButton boton, boolean disponible) {
+		boton.setEnabled(disponible);
+		boton.setBackground(disponible ? AMARILLO : AMARILLO_APAGADO);
+		boton.setForeground(disponible ? OSCURO : GRIS_TEXTO);
+	}
+
+	// Devuelve la posición de la única receta marcada, o -1 (y avisa) si no hay exactamente una
+	private int obtenerUnaFilaMarcada() {
+		List<Integer> marcadas = obtenerFilasMarcadas();
+		if (marcadas.isEmpty()) {
 			Mensajes.info(this, "Selecciona una receta de la tabla.");
+			return -1;
 		}
-		return fila;
+		if (marcadas.size() > 1) {
+			Mensajes.info(this, "Selecciona solo una receta.");
+			return -1;
+		}
+		return marcadas.get(0);
 	}
 
 	private void agregarReceta() {
 		Mensajes.info(this, "La pantalla para agregar recetas aún no está disponible.");
 	}
 
-	private void eliminarReceta() {
-		int fila = obtenerFilaSeleccionada();
-		if (fila >= 0) {
-			if (Mensajes.confirmar(this, "La receta se eliminará permanentemente. ¿Continuar?")) {
-				try {
-					control.borrarReceta(fila);
-				} catch (RecetaNoExisteException ex) {
-					Mensajes.error(this, ex.getMessage());
+	private void eliminarRecetas() {
+		List<Integer> marcadas = obtenerFilasMarcadas();
+		if (marcadas.isEmpty()) {
+			Mensajes.info(this, "Selecciona al menos una receta de la tabla.");
+			return;
+		}
+		String mensaje;
+		if (marcadas.size() == 1) {
+			mensaje = "La receta se eliminará permanentemente. ¿Continuar?";
+		} else {
+			mensaje = "Se eliminarán " + marcadas.size() + " recetas permanentemente. ¿Continuar?";
+		}
+		if (Mensajes.confirmar(this, mensaje)) {
+			try {
+				// se borra de la última a la primera para que las posiciones no se muevan
+				for (int i = marcadas.size() - 1; i >= 0; i--) {
+					control.borrarReceta(marcadas.get(i));
 				}
-				cargarTabla();
+			} catch (RecetaNoExisteException ex) {
+				Mensajes.error(this, ex.getMessage());
 			}
+			cargarTabla();
 		}
 	}
 
 	private void editarReceta() {
-		int fila = obtenerFilaSeleccionada();
+		int fila = obtenerUnaFilaMarcada();
 		if (fila >= 0) {
 			Mensajes.info(this, "La pantalla para editar recetas aún no está disponible.");
 		}
 	}
 
 	private void verReceta() {
-		int fila = obtenerFilaSeleccionada();
+		int fila = obtenerUnaFilaMarcada();
 		if (fila >= 0) {
 			Mensajes.info(this, "La pantalla para ver recetas aún no está disponible.");
 		}
