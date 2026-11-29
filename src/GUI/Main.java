@@ -1,11 +1,12 @@
 package GUI;
-//Este main es unicamente para probar las ventanas, no es el definitivo
+
+import Control.ControlRecetas;
+import javax.swing.SwingUtilities;
+
 public class Main {
 
-	public static void main(String[] args) {
-		VentanaReceta ventana = new VentanaReceta();
-		ventana.setVisible(true);
-
-	}
-
+    public static void main(String[] args) {
+	ControlRecetas.getInstance(); // al iniciar se cargan los datos guardados en datos.dat
+	SwingUtilities.invokeLater(() -> new VentanaPrincipal().setVisible(true));
+    }
 }

@@ -1,5 +1,13 @@
 package Control;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream; // clases para leer y escribir archivos y objetos
+
+import java.util.ArrayList;
 import java.util.List;
 import Logica.Etiqueta;
 import Logica.Ingrediente;
@@ -8,6 +16,7 @@ import Logica.Linea;
 import Logica.Receta;
 import Logica.Utensilio;
 import Logica.Dificultad;
+import Excepciones.FotoNoExisteException;
 import Excepciones.RecetaNoExisteException;
 import Excepciones.RecetaNoValidaException;
 import java.awt.Image;
@@ -18,8 +27,11 @@ public class ControlRecetas {
 	private List<Receta> recetas;
 	private List<Etiqueta> etiquetas;
 	private List<Utensilio> utensilios;
+	private Filtrar estrategiaFiltro; // [Axel] Estrategia activa para aplicar filtros
+        private static ControlRecetas instance; //para el singleton
+        private static final String ARCHIVO = "datos.dat"; //esto guarda el nombre del archivo en un solo lugar, está en la carpeta del proyecto.
 	
-	public ControlRecetas(List<Ingrediente> ingredientes, List<Receta> recetas, List<Etiqueta> etiquetas,
+	private ControlRecetas(List<Ingrediente> ingredientes, List<Receta> recetas, List<Etiqueta> etiquetas,
 			List<Utensilio> utensilios) {
 		super();
 		this.ingredientes = ingredientes;
@@ -27,7 +39,54 @@ public class ControlRecetas {
 		this.etiquetas = etiquetas;
 		this.utensilios = utensilios;
 	}
-	
+	public static ControlRecetas getInstance() { //para crear las cuestiones por primera vez vacías
+		if (instance == null) {
+			instance = new ControlRecetas(new ArrayList<>(), new ArrayList<>(),
+					new ArrayList<>(), new ArrayList<>());
+			instance.cargar();
+			Runtime.getRuntime().addShutdownHook(new Thread(() -> instance.guardar()));
+		}
+		return instance;
+                
+               
+	}
+        
+      
+        @SuppressWarnings("unchecked")
+        private void cargar() {
+            File archivo = new File(ARCHIVO);
+            if (!archivo.exists()) {
+                    return;
+            }
+            try (ObjectInputStream in = new ObjectInputStream(new FileInputStream(archivo))) {
+                    ingredientes = (List<Ingrediente>) in.readObject();
+                    utensilios = (List<Utensilio>) in.readObject();
+                    etiquetas = (List<Etiqueta>) in.readObject();
+                    recetas = (List<Receta>) in.readObject();
+            } catch (IOException | ClassNotFoundException e) {
+                    System.err.println("No se pudo cargar el archivo de datos: " + e.getMessage());
+                    ingredientes = new ArrayList<>();
+                    utensilios = new ArrayList<>();
+                    etiquetas = new ArrayList<>();
+                    recetas = new ArrayList<>();
+                    File respaldo = new File(ARCHIVO + ".bak");
+                    respaldo.delete();
+                    archivo.renameTo(respaldo);
+            }
+        }
+            
+            
+        private void guardar() {
+            try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(ARCHIVO))) {
+                    out.writeObject(ingredientes);
+                    out.writeObject(utensilios);
+                    out.writeObject(etiquetas);
+                    out.writeObject(recetas);
+            } catch (IOException e) {
+                    System.err.println("No se pudo guardar el archivo de datos: " + e.getMessage());
+            }
+        }
+
 	public void addReceta(String nombre, Double tiempo, Integer porciones, String procedimiento,
 			List<Image> fotos, Dificultad dificultad, List<Utensilio> utensilios,
 			List<Etiqueta> etiquetas, List<Linea> lineas) throws RecetaNoValidaException{
@@ -63,15 +122,32 @@ public class ControlRecetas {
 		} else throw new RecetaNoExisteException("La receta no existe.");
 		//RecetaNoExisteException es una excepcion propia que está en el package excepciones
 	}
-	
-	public List<Ingrediente> verListaIngredientes() {
+        public List<Receta> verListaRecetas() {
+            return recetas;
+	}
+        
+        
+        public void borrarReceta(int pos) throws RecetaNoExisteException {
+            if (!verificarExistenciaReceta(pos)) {
+		throw new RecetaNoExisteException("La receta no existe.");
+		}
+            recetas.remove(pos);
+            limpiarEtiquetasSinUso();
+	}
+        
+	public List<Ingrediente> verListaIngredientes() { //devuelve la lista de recetas para que las ventanas la muestren
 		return ingredientes;
 	}
 	public void addIngrediente(String nombre) throws Exception {
 		if (revisarNull(nombre))
 			throw new Exception("Nombre no valido");
-		Ingrediente ingredientre = new Ingrediente(nombre);
-		ingredientes.add(ingredientre);
+		String limpio = nombre.trim();
+		for (Ingrediente i : ingredientes) {
+			if (i.getNombre() != null && i.getNombre().trim().equalsIgnoreCase(limpio))
+				throw new Exception("El ingrediente ya existe");
+		}
+		Ingrediente ingrediente = new Ingrediente(limpio);
+		ingredientes.add(ingrediente);
 	}
 	
 	public void editarIngrediente(int pos, String nombre) throws Exception {
@@ -105,7 +181,12 @@ public class ControlRecetas {
 	public void addUtensilio(String nombre) throws Exception {
 		if (revisarNull(nombre))
 			throw new Exception ("Nombre del Utensilio no valido");
-		Utensilio temp = new Utensilio(nombre);
+		String limpio = nombre.trim();
+		for (Utensilio u : utensilios) {
+			if (u.getNombre() != null && u.getNombre().trim().equalsIgnoreCase(limpio))
+				throw new Exception("El utensilio ya esta");
+		}
+		Utensilio temp = new Utensilio(limpio);
 		utensilios.add(temp);
 	}
 	
@@ -132,7 +213,7 @@ public class ControlRecetas {
 	
 	//AQUI VAN PAR REVISAR LA VALIDES DE LAS COSAS CON BOOLEANOS
 	private boolean revisarNull(String texto) {
-		return texto == null || texto == "" || texto == " ";
+		return texto == null || texto.trim().isEmpty();
 	}
 	
 	private boolean verificarExistenciaIngrediente(int pos) {
@@ -140,14 +221,14 @@ public class ControlRecetas {
 	}
 	
 	private boolean verificarExisnteciaUtensilios(int pos) {
-		return pos >= 0 && pos < ingredientes.size();
+		return pos >= 0 && pos < utensilios.size();
 	}
 	
 	private boolean verificarItemUsado(Item item, int caso) { //como ingrediente y utensilio son Item, se hace solo un metodo
 															  //para revisar que son usados o no
-		if (caso == 1) {
-			for (Receta r : recetas) {
-				List<Linea> temp = r.getLineas();
+            if (caso == 1) {
+		for (Receta r : recetas) {
+                    List<Linea> temp = r.getLineas();
 				for (Linea l : temp) {
 					if (l.getIngrediente() == item)
 						return true;
@@ -166,6 +247,210 @@ public class ControlRecetas {
 	}
 	
 	private boolean verificarExistenciaReceta(int pos) {
-		return true;
+            return pos >= 0 && pos < recetas.size(); //solo da true si la posición está entre 0 y el tamaño de la lista, con esto verReceta ya lanza bien su RecetaNoExisteException
+	}
+
+	// [Axel] Asigna la estrategia de filtrado actual
+	public void setEstrategiasFiltro(Filtrar filtro) {
+		this.estrategiaFiltro = filtro;
+	}
+
+	// [Axel] Aplica la estrategia actual sobre la lista recibida
+	public List<Receta> aplicarFiltro(List<Receta> recetasFiltrar) {
+		List<Receta> resultado = new ArrayList<>();
+		if (recetasFiltrar != null) {
+			if (estrategiaFiltro != null) {
+				resultado = estrategiaFiltro.filtrar(recetasFiltrar);
+			} else {
+				resultado.addAll(recetasFiltrar);
+			}
+		}
+		return resultado;
+	}
+
+	// [Axel] Agrega una etiqueta sin duplicados ni vacíos
+	public void addEtiqueta(String nombre) {
+		if (etiquetas != null && nombre != null) {
+			String limpio = nombre.trim();
+			if (!limpio.isEmpty()) {
+				boolean existe = false;
+				for (Etiqueta actual : etiquetas) {
+					if (actual != null && actual.getTag() != null) {
+						if (actual.getTag().trim().equalsIgnoreCase(limpio)) {
+							existe = true;
+						}
+					}
+				}
+				if (!existe) {
+					etiquetas.add(new Etiqueta(limpio));
+					etiquetas.sort((e1, e2) -> e1.getTag().compareToIgnoreCase(e2.getTag()));
+				}
+			}
+		}
+	}
+
+	// [Axel] Valida si la posición de etiqueta existe
+	public boolean verificarExistenciaEtiqueta(int pos) {
+		return etiquetas != null && pos >= 0 && pos < etiquetas.size();
+	}
+
+	// [Axel] Elimina una etiqueta si no está en uso por recetas
+	public void eliminarEtiqueta(int pos) {
+		if (verificarExistenciaEtiqueta(pos)) {
+			Etiqueta objetivo = etiquetas.get(pos);
+			boolean enUso = false;
+			if (recetas != null && objetivo != null && objetivo.getTag() != null) {
+				String tagObjetivo = objetivo.getTag().trim();
+				for (Receta receta : recetas) {
+					if (receta != null && receta.getEtiquetas() != null) {
+						for (Etiqueta tagReceta : receta.getEtiquetas()) {
+							if (tagReceta != null && tagReceta.getTag() != null) {
+								if (tagReceta.getTag().trim().equalsIgnoreCase(tagObjetivo)) {
+									enUso = true;
+								}
+							}
+						}
+					}
+				}
+			}
+			if (!enUso) {
+				etiquetas.remove(pos);
+			}
+		}
+	}
+
+	// [Axel] Depura etiquetas globales que ya no usa ninguna receta
+	public void limpiarEtiquetasSinUso() {
+		if (etiquetas != null) {
+			List<Etiqueta> vigentes = new ArrayList<>();
+			for (Etiqueta actual : etiquetas) {
+				if (actual != null && actual.getTag() != null) {
+					String tagActual = actual.getTag().trim();
+					boolean usada = false;
+					if (recetas != null) {
+						for (Receta receta : recetas) {
+							if (receta != null && receta.getEtiquetas() != null) {
+								for (Etiqueta tagReceta : receta.getEtiquetas()) {
+									if (tagReceta != null && tagReceta.getTag() != null) {
+										if (tagReceta.getTag().trim().equalsIgnoreCase(tagActual)) {
+											usada = true;
+										}
+									}
+								}
+							}
+						}
+					}
+					if (usada) {
+						vigentes.add(actual);
+					}
+				}
+			}
+			etiquetas.clear();
+			etiquetas.addAll(vigentes);
+			etiquetas.sort((e1, e2) -> e1.getTag().compareToIgnoreCase(e2.getTag()));
+		}
+	}
+
+	// [Axel] Valida si existe la foto en la receta y posición indicadas
+	public boolean verificarExistenciaFoto(int posReceta, int posFoto) {
+		boolean valida = false;
+		if (recetas != null && posReceta >= 0 && posReceta < recetas.size()) {
+			Receta receta = recetas.get(posReceta);
+			if (receta != null && receta.getFotos() != null) {
+				if (posFoto >= 0 && posFoto < receta.getFotos().size()) {
+					valida = true;
+				}
+			}
+		}
+		return valida;
+	}
+
+	// [Axel] Agrega una imagen a una receta existente
+	public void addFoto(int posReceta, Image foto) throws RecetaNoExisteException {
+		if (recetas == null || posReceta < 0 || posReceta >= recetas.size()) {
+			throw new RecetaNoExisteException("La receta no existe.");
+		}
+		if (foto != null) {
+			Receta receta = recetas.get(posReceta);
+			receta.setFoto(foto);
+		}
+	}
+
+	// [Axel] Elimina una foto de una receta o lanza FotoNoExisteException
+	public void borrarFoto(int posReceta, int posFoto) throws FotoNoExisteException {
+		if (!verificarExistenciaFoto(posReceta, posFoto)) {
+			throw new FotoNoExisteException("La foto indicada no existe en la receta.");
+		}
+		Receta receta = recetas.get(posReceta);
+		receta.removeFoto(posFoto);
+	}
+
+	// [Axel] Cuenta ingredientes y utensilios no disponibles de una receta
+	public int calcularFaltantesReceta(Receta receta) {
+		int faltantes = 0;
+
+		if (receta != null) {
+			List<Linea> lineas = receta.getLineas();
+			if (lineas != null) {
+				for (Linea linea : lineas) {
+					if (linea == null || linea.getIngrediente() == null) {
+						faltantes++;
+					} else if (!Boolean.TRUE.equals(linea.getIngrediente().getDisponible())) {
+						faltantes++;
+					}
+				}
+			}
+
+			List<Utensilio> utensiliosReceta = receta.getUtensilios();
+			if (utensiliosReceta != null) {
+				for (Utensilio utensilio : utensiliosReceta) {
+					if (utensilio == null || !Boolean.TRUE.equals(utensilio.getDisponible())) {
+						faltantes++;
+					}
+				}
+			}
+		}
+
+		return faltantes;
+	}
+
+	// [Axel] Formatea el estado para la columna "En alacena"
+	public String formatearEstadoAlacena(Receta receta) {
+		int faltantes = calcularFaltantesReceta(receta);
+		String estado;
+
+		if (faltantes == 0) {
+			estado = "Todo";
+		} else {
+			estado = faltantes + " faltan";
+		}
+
+		return estado;
+	}
+
+	// [Axel] Ordena por menor faltante y desempata por nombre
+	public List<Receta> ordenarRecetasPorDisponibilidad(List<Receta> baseRecetas) {
+		List<Receta> ordenadas = new ArrayList<>();
+
+		if (baseRecetas != null) {
+			ordenadas.addAll(baseRecetas);
+			ordenadas.sort((r1, r2) -> {
+				int faltantes1 = calcularFaltantesReceta(r1);
+				int faltantes2 = calcularFaltantesReceta(r2);
+				int comparacion;
+
+				if (faltantes1 != faltantes2) {
+					comparacion = Integer.compare(faltantes1, faltantes2);
+				} else {
+					String nombre1 = (r1 != null && r1.getNombre() != null) ? r1.getNombre().trim() : "";
+					String nombre2 = (r2 != null && r2.getNombre() != null) ? r2.getNombre().trim() : "";
+					comparacion = nombre1.compareToIgnoreCase(nombre2);
+				}
+
+				return comparacion;
+			});
+		}
+
+		return ordenadas;
 	}
 }
