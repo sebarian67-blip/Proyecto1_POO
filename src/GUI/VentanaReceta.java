@@ -89,11 +89,11 @@ public class VentanaReceta extends JFrame{
 		cmbDificultad = new JComboBox<>(Dificultad.values());
 		cmbDificultad.setSelectedIndex(-1);
 		
-		panelInformacion.add(new JLabel("Nombre: "));
+		panelInformacion.add(new JLabel("*Nombre: "));
 		panelInformacion.add(txtNombre);
 		panelInformacion.add(new JLabel("Tiempo: "));
 		panelInformacion.add(txtTiempo);
-		panelInformacion.add(new JLabel("Dificultad: "));
+		panelInformacion.add(new JLabel("*Dificultad*: "));
 		panelInformacion.add(cmbDificultad);
 		panelInformacion.add(new JLabel("Porciones: "));
 		panelInformacion.add(txtPorciones);
@@ -264,7 +264,7 @@ public class VentanaReceta extends JFrame{
 		}
 	}
 	
-	private boolean obtenerListasSeleccionadas() {
+	private void obtenerListasSeleccionadas(List<String> errores) {
 		lineas.clear();
 		for (int i = 0; i < modeloIngredientes.getRowCount(); i++) {
 			boolean seleccionado = Boolean.TRUE.equals(modeloIngredientes.getValueAt(i,0));
@@ -272,9 +272,8 @@ public class VentanaReceta extends JFrame{
 				String nombreIngrediente = modeloIngredientes.getValueAt(i, 1).toString();
 				String cantidad = modeloIngredientes.getValueAt(i, 2).toString().trim();
 				if (cantidad.isEmpty()) {
-					JOptionPane.showMessageDialog(this, "Debe indicar la cantidad de: "+ nombreIngrediente);
-					lineas.clear();
-					return false;
+					errores.add("Debe indicar la cantidad de: "+ nombreIngrediente + ".");
+					continue;
 					}
 				for (Ingrediente ingrediente : control.verListaIngredientes()) {
 					if (ingrediente.getNombre().equalsIgnoreCase(nombreIngrediente)) {
@@ -285,29 +284,38 @@ public class VentanaReceta extends JFrame{
 			}
 		}
 		if (lineas.isEmpty()) {
-			JOptionPane.showMessageDialog(this, "Debe seleccionar al menos un ingrediente.");
-			return false;
+			errores.add("Debe seleccionar al menos un ingrediente.");
 		}
-		return true;
 	}
 	
 	private void guardarReceta() {
-		if (!obtenerListasSeleccionadas()) {
+		List<String> errores = new ArrayList<>();
+		String nombre = txtNombre.getText().trim();
+		String procedimiento = txtProcedimiento.getText().trim();
+		
+		if (nombre.isEmpty()) {
+			errores.add("La receta debe tener algún nombre.");
+		}
+		if (procedimiento.isEmpty()) {
+			errores.add("No está el procedimiento.");
+		}
+		Dificultad dificultad = 
+				(Dificultad) cmbDificultad.getSelectedItem();
+		
+		if (dificultad == null) {
+			errores.add("Debe seleccionar un nivel de dificultad.");
+		}
+		obtenerListasSeleccionadas(errores);
+		
+		if (!errores.isEmpty()) {
+			JOptionPane.showMessageDialog(this, String.join("\n", errores), "ERROR AL GUARDAR", JOptionPane.ERROR_MESSAGE);
 			return;
 		}
 		try {
-			String nombre = txtNombre.getText().trim();
-			String procedimineto = txtProcedimiento.getText().trim();
 			Double tiempo = txtTiempo.getText().trim().isEmpty()
 					? null : Double.valueOf(txtTiempo.getText().trim());
 			Integer porciones = txtPorciones.getText().trim().isEmpty()
 					? null : Integer.valueOf(txtPorciones.getText().trim());
-			Dificultad dificultad = (Dificultad) cmbDificultad.getSelectedItem();
-			
-			if (cmbDificultad.getSelectedItem() == null) {
-				JOptionPane.showMessageDialog(this, "Debe seleccionar un nivel de dificultad.");
-				return;
-			}
 			List<Utensilio> utensilios = new ArrayList<>();
 			for (int i = 0; i < modeloUtensilios.getRowCount(); i++) {
 				boolean seleccionado = Boolean.TRUE.equals(
@@ -323,23 +331,32 @@ public class VentanaReceta extends JFrame{
 				}
 			}
 			List<Etiqueta> etiquetas = panelEtiquetas.getEtiquetas();
-			
+
 			List<Image> fotos = panelFotos.getFotos();
-			if (modo == Modo.AGREGAR) {
-				control.addReceta(nombre, tiempo, porciones, procedimineto, fotos, dificultad, utensilios, etiquetas, lineas);
-			} else if (modo == Modo.EDITAR) {
-				int posicion = control.verListaRecetas().indexOf(receta);
-				if (posicion == -1) {
-					JOptionPane.showMessageDialog(this,  "No se encontró la receta.");
-					return;
-				}
-				control.editReceta(posicion, nombre, tiempo, porciones, procedimineto, fotos, dificultad, utensilios, etiquetas, lineas);
-			}
-			JOptionPane.showMessageDialog(this,  "Receta guardada correctamente");
-			dispose();
-		} catch (Exception e) {
-			JOptionPane.showMessageDialog(this,  e.getMessage(), "ERROR al guardar", JOptionPane.ERROR_MESSAGE);
-		}
+			
+	        if (modo == Modo.AGREGAR) {
+	            control.addReceta(nombre, tiempo, porciones, procedimiento,
+	                    fotos, dificultad, utensilios, etiquetas, lineas);
+
+	        } else if (modo == Modo.EDITAR) {
+	            int posicion = control.verListaRecetas().indexOf(receta);
+
+	            if (posicion == -1) {
+	                JOptionPane.showMessageDialog(this, "No se encontró la receta.");
+	                return;
+	            }
+
+	            control.editReceta(posicion, nombre, tiempo, porciones,
+	                    procedimiento, fotos, dificultad, utensilios, etiquetas, lineas);
+	        }
+
+	        JOptionPane.showMessageDialog(this, "Receta guardada correctamente");
+	        dispose();
+
+	    } catch (Exception e) {
+	        JOptionPane.showMessageDialog(this, e.getMessage(),
+	                "ERROR al guardar", JOptionPane.ERROR_MESSAGE);
+	    }
 	}
 	
 	private void configurarModo() {
@@ -368,8 +385,14 @@ public class VentanaReceta extends JFrame{
 	
 	private void cargarDatosReceta() {
 	    txtNombre.setText(receta.getNombre());
-	    txtTiempo.setText(String.valueOf(receta.getTiempo()));
-	    txtPorciones.setText(String.valueOf(receta.getPorciones()));
+	    txtTiempo.setText(
+	    		receta.getTiempo() != null
+	    		? String.valueOf(receta.getTiempo())
+	    		: "" );
+	    txtPorciones.setText(
+	    		receta.getPorciones() != null
+	    		? String.valueOf(receta.getPorciones())
+	    				: "");
 	    cmbDificultad.setSelectedItem(receta.getDificultad());
 	    txtProcedimiento.setText(receta.getProcedimiento());
 	    for (Linea linea : receta.getLineas()) {
