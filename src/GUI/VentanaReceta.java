@@ -18,8 +18,8 @@ import Logica.Utensilio;
 import Logica.Etiqueta;
 
 public class VentanaReceta extends JFrame{
-	private JPanel panelFotos;
-	private List<Image> fotos;
+	private PanelFotos panelFotos;
+	private PanelEtiquetas panelEtiquetas;
 	
 	private JTextField txtNombre;
 	private JComboBox<Dificultad> cmbDificultad;
@@ -32,18 +32,14 @@ public class VentanaReceta extends JFrame{
 	private JTable tablautensilios;
 	private DefaultTableModel modeloUtensilios;
 	
-	private JList<String> listaEtiquetas;
-	private DefaultListModel<String> modeloEtiquetas;
-	
 	private JTextArea txtProcedimiento;
 	
 	private JButton btnEditar;
 	private JButton btnGuardar;
 	private JButton btnCancelar;
+	private JButton btnVolver;
 	private JButton btnAgregarIngrediente;
 	private JButton btnAgregarUtensilio;
-	private JButton btnAgregarEtiqueta;
-	private JButton btnEliminarEtiqueta;
 	
 	private ControlRecetas control;
 	private Receta receta;
@@ -57,11 +53,10 @@ public class VentanaReceta extends JFrame{
 		this.receta = receta;
 		this.modo = modo;
 	
-		fotos = new ArrayList<>();
 		lineas = new ArrayList<>();
 		
 		setTitle("Receta");
-		setSize(600, 750);
+		setSize(1200, 800);
 		setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 		setLocationRelativeTo(null);
 		
@@ -70,6 +65,7 @@ public class VentanaReceta extends JFrame{
 		cargarUtensilios();
 		if (modo != Modo.AGREGAR && receta != null) {
 			cargarDatosReceta();
+			panelFotos.cargarFotos(receta.getFotos());
 		}
 		configurarModo();
 	}
@@ -77,21 +73,10 @@ public class VentanaReceta extends JFrame{
 		JPanel panelPrincipal = new JPanel(new BorderLayout(10, 10));
 		panelPrincipal.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 		
-		panelFotos = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
-		btnAgregarFoto = new JButton("+");
-		btnAgregarFoto.setPreferredSize(new Dimension(100, 100));
-		btnAgregarFoto.setFont(new Font("Arial", Font.BOLD, 28));
-		btnAgregarFoto.addActionListener(e -> agregarFotografias());
+		panelFotos = new PanelFotos();
 		
-		panelFotos.add(btnAgregarFoto);
-		JScrollPane scrollFotos = new JScrollPane(panelFotos,
-				JScrollPane.VERTICAL_SCROLLBAR_NEVER, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
-		scrollFotos.setPreferredSize(new Dimension(650, 125));
-		scrollFotos.setBorder(BorderFactory.createTitledBorder("Fotos"));
 		
-		panelPrincipal.add(scrollFotos, BorderLayout.NORTH);
-		
-		JPanel panelContenido = new JPanel(new GridLayout(1, 2, 10, 10));
+		JPanel panelContenido = new JPanel(new GridLayout(1, 3, 10, 10));
 		JPanel panelIzquierdo = new JPanel();
 		panelIzquierdo.setLayout(new BoxLayout(panelIzquierdo, BoxLayout.Y_AXIS));
 		
@@ -148,8 +133,11 @@ public class VentanaReceta extends JFrame{
 			}
 			
 		});
+		tablaIngredientes.setRowHeight(22);
+		JScrollPane scrollIngredientes = new JScrollPane(tablaIngredientes);
+		scrollIngredientes.setPreferredSize(new Dimension(450, 130));
 		
-		panelIngredientes.add(new JScrollPane(tablaIngredientes), BorderLayout.CENTER);
+		panelIngredientes.add(scrollIngredientes, BorderLayout.CENTER);
 		
 		JPanel botonesIngredientes = new JPanel();
 		btnAgregarIngrediente = new JButton("Nuevo Ingrediente");
@@ -179,6 +167,8 @@ public class VentanaReceta extends JFrame{
 		};
 		tablautensilios = new JTable(modeloUtensilios);
 		JScrollPane scrollUtensilios = new JScrollPane(tablautensilios);
+		tablautensilios.setRowHeight(22);
+		scrollUtensilios.setPreferredSize(new Dimension(450, 130));
 		scrollUtensilios.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
 		
 		tablautensilios.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
@@ -195,7 +185,7 @@ public class VentanaReceta extends JFrame{
 			ventana.setVisible(true);
 			int cantidadDespues = control.verListaUtensilios().size();
 			
-			if (cantidadDespues < cantidadAntes) {
+			if (cantidadDespues > cantidadAntes) {
 				List<Utensilio> utensilios = control.verListaUtensilios();
 				Utensilio nuevo = utensilios.get(utensilios.size()-1);
 				modeloUtensilios.addRow(new Object[] {
@@ -205,33 +195,12 @@ public class VentanaReceta extends JFrame{
 		});
 		panelIzquierdo.add(panelUtensilios);
 		
-		JPanel panelDerecho = new JPanel();
-		panelDerecho.setLayout(new BoxLayout(panelDerecho, BoxLayout.Y_AXIS));
+		JPanel panelCentral = new JPanel();
+		panelCentral.setLayout(new BoxLayout(panelCentral, BoxLayout.Y_AXIS));
 		
-		JPanel panelEtiquetas = new JPanel(new BorderLayout(5, 5));
-		panelEtiquetas.setBorder(BorderFactory.createTitledBorder("Etiquetas"));
-		modeloEtiquetas = new DefaultListModel<>();
-		listaEtiquetas = new JList<>(modeloEtiquetas);
-		panelEtiquetas.add(new JScrollPane(listaEtiquetas), BorderLayout.CENTER);
-		
-		JPanel botonesEtiquetas = new JPanel();
-		btnAgregarEtiqueta = new JButton("+");
-		btnEliminarEtiqueta = new JButton("-");
-		botonesEtiquetas.add(btnEliminarEtiqueta);
-		botonesEtiquetas.add(btnAgregarEtiqueta);
-		panelEtiquetas.add(botonesEtiquetas, BorderLayout.SOUTH);
-		
-		btnAgregarEtiqueta.addActionListener(e -> { String etiqueta = JOptionPane.showInputDialog(this, "Nombre de la etiqueta");
-				if (etiqueta != null && !etiqueta.trim().isEmpty()) {
-					modeloEtiquetas.addElement(etiqueta);
-				}
-		});
-		btnEliminarEtiqueta.addActionListener(e ->{ int indice = listaEtiquetas.getSelectedIndex();
-			if (indice != -1) {
-				modeloEtiquetas.remove(indice);
-			}
-		});
-		panelDerecho.add(panelEtiquetas);
+		panelEtiquetas = new PanelEtiquetas(control);
+		panelEtiquetas.setPreferredSize(new Dimension(350, 120));
+		panelCentral.add(panelEtiquetas);
 		
 		JPanel panelProcedimiento = new JPanel(new BorderLayout());
 		panelProcedimiento.setBorder(BorderFactory.createTitledBorder("Procedimiento"));
@@ -240,8 +209,14 @@ public class VentanaReceta extends JFrame{
 		txtProcedimiento.setWrapStyleWord(true);
 		panelProcedimiento.add(new JScrollPane(txtProcedimiento), BorderLayout.CENTER);
 		
-		panelDerecho.add(panelProcedimiento);
+		panelProcedimiento.setPreferredSize(new Dimension(350, 450));
+		panelCentral.add(panelProcedimiento);
+		
+		JPanel panelDerecho = new JPanel(new BorderLayout());
+		panelDerecho.add(panelFotos, BorderLayout.CENTER);
+		
 		panelContenido.add(panelIzquierdo);
+		panelContenido.add(panelCentral);
 		panelContenido.add(panelDerecho);
 		
 		panelPrincipal.add(panelContenido, BorderLayout.CENTER);
@@ -250,9 +225,11 @@ public class VentanaReceta extends JFrame{
 		btnEditar = new JButton("Editar");
 		btnGuardar = new JButton("Guardar");
 		btnCancelar = new JButton("Cancelar");
+		btnVolver = new JButton("Volver");
 		panelBotones.add(btnEditar);
 		panelBotones.add(btnGuardar);
 		panelBotones.add(btnCancelar);
+		panelBotones.add(btnVolver);
 		panelPrincipal.add(panelBotones, BorderLayout.SOUTH);
 		btnEditar.addActionListener(e -> {
 			modo = Modo.EDITAR;
@@ -260,55 +237,11 @@ public class VentanaReceta extends JFrame{
 		});
 		btnGuardar.addActionListener(e -> guardarReceta());
 		
-		btnCancelar.addActionListener(e -> {
-			if (modo == Modo.AGREGAR) {
-				dispose();
-			}else {
-				modo = Modo.VER;
-				configurarModo();
-			}
-		});
+		btnCancelar.addActionListener(e -> dispose());
+		
+		btnVolver.addActionListener(e -> dispose());
+		
 		add(panelPrincipal);
-	}
-	private void agregarFotografias() {
-		JFileChooser selector = new JFileChooser();
-		selector.setMultiSelectionEnabled(true);
-		selector.setFileFilter(new FileNameExtensionFilter("Imágenes (JPG, PNG, GIF)", "jpg", "jpeg", "png", "gif"));
-		int resultado = selector.showOpenDialog(this);
-		if (resultado == JFileChooser.APPROVE_OPTION) {
-			File[] archivos = selector.getSelectedFiles();
-			for (File archivo : archivos) {
-				Image imagen = new ImageIcon(archivo.getAbsolutePath()
-						).getImage();
-				fotos.add(imagen);
-				mostrarFotografias(imagen);
-			}
-			panelFotos.revalidate();
-			panelFotos.repaint();
-		}
-	}
-	private void mostrarFotografias(Image imagen) {
-		JPanel tarjetaFoto = new JPanel(new BorderLayout(2, 2));
-		tarjetaFoto.setPreferredSize(new Dimension(100, 100));
-		tarjetaFoto.setBorder(BorderFactory.createLineBorder(Color.GRAY));
-		Image imagenEscalada = imagen.getScaledInstance(90, 75, Image.SCALE_SMOOTH);
-		
-		JLabel etiquetaFoto = new JLabel(new ImageIcon(imagenEscalada));
-		etiquetaFoto.setHorizontalAlignment(SwingConstants.CENTER);
-		JButton btnEliminar = new JButton("X");
-		btnEliminar.setVisible(modo != Modo.VER);
-		btnEliminar.addActionListener(e -> {
-			fotos.remove(imagen);
-			panelFotos.remove(tarjetaFoto);
-			panelFotos.revalidate();
-			panelFotos.repaint();
-		});
-		tarjetaFoto.add(btnEliminar, BorderLayout.NORTH);
-		tarjetaFoto.add(etiquetaFoto, BorderLayout.CENTER);
-		
-		panelFotos.remove(btnAgregarFoto);
-		panelFotos.add(tarjetaFoto);
-		panelFotos.add(btnAgregarFoto);
 	}
 	
 	private void cargarIngredientes() {
@@ -389,10 +322,9 @@ public class VentanaReceta extends JFrame{
 					}
 				}
 			}
-			List<Etiqueta> etiquetas = new ArrayList<>();
-			for (int i = 0; i < modeloEtiquetas.size(); i++) {
-				etiquetas.add(new Etiqueta(modeloEtiquetas.get(i)));
-			}
+			List<Etiqueta> etiquetas = panelEtiquetas.getEtiquetas();
+			
+			List<Image> fotos = panelFotos.getFotos();
 			if (modo == Modo.AGREGAR) {
 				control.addReceta(nombre, tiempo, porciones, procedimineto, fotos, dificultad, utensilios, etiquetas, lineas);
 			} else if (modo == Modo.EDITAR) {
@@ -420,18 +352,16 @@ public class VentanaReceta extends JFrame{
 
 	    tablaIngredientes.setEnabled(editar);
 	    tablautensilios.setEnabled(editar);
-	    listaEtiquetas.setEnabled(editar);
+	    panelEtiquetas.setEditable(editar);
 	    txtProcedimiento.setEditable(editar);
 	    
-	    btnAgregarFoto.setVisible(editar);
-	    btnAgregarFoto.setEnabled(editar);
+	    panelFotos.setEditable(editar);
 
 	    btnAgregarIngrediente.setEnabled(editar);
 	    btnAgregarUtensilio.setEnabled(editar);
-	    btnAgregarEtiqueta.setEnabled(editar);
-	    btnEliminarEtiqueta.setEnabled(editar);
-
-	    btnEditar.setVisible(false);
+	    
+	    btnEditar.setVisible(modo == Modo.VER);
+	    btnVolver.setVisible(modo == Modo.VER);
 	    btnGuardar.setVisible(editar);
 	    btnCancelar.setVisible(editar);
 	}
@@ -452,7 +382,18 @@ public class VentanaReceta extends JFrame{
 	    		}
 	    	}
 	    }
-	}
+	    panelEtiquetas.cargarEtiquetas(receta.getEtiquetas());
+	    	
+	    for (Utensilio utensilio : receta.getUtensilios()) {
+	   		for (int i = 0; i < modeloUtensilios.getRowCount(); i++) {
+	   			String nombre = modeloUtensilios.getValueAt(i, 0).toString();
+	   			if (nombre.equalsIgnoreCase(utensilio.getNombre())) {
+	   				modeloUtensilios.setValueAt(true, i, 1);
+    				break;	    			
+    				}
+	    		}
+	    	}
+	    }
 	
 	public enum Modo {
 		VER, AGREGAR, EDITAR}

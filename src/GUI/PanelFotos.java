@@ -30,8 +30,8 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 
 public class PanelFotos extends JPanel {
 
-	private static final int ANCHO_MINIATURA = 120;
-	private static final int ALTO_MINIATURA = 90;
+	private static final int ANCHO_MINIATURA = 250;
+	private static final int ALTO_MINIATURA = 200;
 
 
 	private static final Color ROJO = new Color(218, 41, 28);
