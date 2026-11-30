@@ -317,7 +317,7 @@ public class VentanaQueCocinar extends JFrame {
 			Receta seleccionada = recetasMostradas.get(fila);
 			if (seleccionada != null) {
 				// Ajusta el constructor o método de modo VER según la firma final de VentanaReceta
-				VentanaReceta ventana = new VentanaReceta(control, seleccionada, true);
+				VentanaReceta ventana = new VentanaReceta(control, seleccionada, VentanaReceta.Modo.VER);
 				ventana.setVisible(true);
 			}
 		} else {

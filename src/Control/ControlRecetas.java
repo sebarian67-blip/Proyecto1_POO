@@ -95,8 +95,11 @@ public class ControlRecetas {
 			errores.append("El nombre está vacío.\n");
 		} else {
 			for (Receta receta : recetas) {
-				if (receta.getNombre().trim().equalsIgnoreCase(nombre.trim())) {
+				if (receta.getNombre() != null &&
+					nombre != null &&
+ 					receta.getNombre().trim().equalsIgnoreCase(nombre.trim())) {
 					errores.append("Ya existe una receta con este nombre.\n");
+					break;
 				}
 			}
 		}
@@ -109,6 +112,15 @@ public class ControlRecetas {
 		if (errores.length() > 0) {
 			throw new RecetaNoValidaException(errores.toString());
 		}
+		if (fotos == null) {
+			fotos = new ArrayList<>();
+		}
+		if (utensilios == null) {
+			utensilios = new ArrayList<>();
+		}
+		if (etiquetas == null) {
+			etiquetas = new ArrayList<>();
+		}
 		Receta nuevaReceta = new Receta(nombre.trim(), tiempo, porciones, procedimiento,
 				fotos, dificultad, utensilios, etiquetas, lineas);
 		
@@ -116,8 +128,72 @@ public class ControlRecetas {
 		recetas.sort((r1, r2) -> r1.getNombre().compareToIgnoreCase(r2.getNombre()));
 	}
 	
+	public void editReceta(int pos, String nombre, Double tiempo, Integer porciones, String procedimiento, List<Image> fotos,
+			Dificultad dificultad, List<Utensilio> utensilios, List<Etiqueta> etiquetas, List<Linea> lineas)
+			throws RecetaNoValidaException, RecetaNoExisteException{
+		if (!verificarExistenciaReceta(pos)) {
+			throw new RecetaNoExisteException("La receta no existe.");
+		}
+		StringBuilder errores = new StringBuilder();
+		if (revisarNull(nombre)) {
+			errores.append("El nombre está vacío.\n");
+		} else {
+			for (int i = 0; i < recetas.size(); i++) {
+				if (i != pos) {
+					Receta actual = recetas.get(i);
+					if (actual.getNombre() != null &&
+						nombre != null && 	
+						actual.getNombre().trim().equalsIgnoreCase(nombre.trim())) {
+						errores.append("Ya existe una receta con este nombre. \n");
+						break;
+					}
+				}
+			}
+		}
+		if (lineas == null || lineas.isEmpty()) {
+			errores.append("La receta debe tener al menos un ingrediente.\n");
+		}
+		if (revisarNull(procedimiento)) {
+			errores.append("La receta no tiene procedimiento.\n");
+		}
+		if (errores.length() > 0) {
+			throw new RecetaNoValidaException(errores.toString());
+		}
+		List<Image> nuevasFotos = (fotos == null)
+				? new ArrayList<>() : new ArrayList<>(fotos);
+		List<Utensilio> nuevosUtensilios = (utensilios == null)
+				? new ArrayList<>() : new ArrayList<>(utensilios);
+		List<Etiqueta> nuevasEtiquetas = (etiquetas == null)
+				? new ArrayList<>() : new ArrayList<>(etiquetas);
+		List<Linea> nuevasLineas = new ArrayList<>(lineas);
+		
+		Receta receta = recetas.get(pos);
+		receta.setNombre(nombre.trim());
+		receta.setTiempo(tiempo);
+		receta.setPorciones(porciones);
+		receta.setProcedimiento(procedimiento);
+		receta.setDificultad(dificultad);
+		
+		receta.getFotos().clear();
+		receta.getFotos().addAll(nuevasFotos);
+		
+		receta.getUtensilios().clear();
+		receta.getUtensilios().addAll(nuevosUtensilios);
+		
+		receta.getEtiquetas().clear();
+		receta.getEtiquetas().addAll(nuevasEtiquetas);
+		
+		receta.getLineas().clear();
+		receta.getLineas().addAll(nuevasLineas);
+		
+		recetas.sort((r1, r2) ->
+		    r1.getNombre().compareToIgnoreCase(r2.getNombre()));
+		
+		limpiarEtiquetasSinUso();
+	}
+	
 	public Receta verReceta(int pos) throws RecetaNoExisteException{
-		if (verificarExistenciaReceta(pos)) {  //Este método no está creado aún.
+		if (verificarExistenciaReceta(pos)) {  
 			return recetas.get(pos);
 		} else throw new RecetaNoExisteException("La receta no existe.");
 		//RecetaNoExisteException es una excepcion propia que está en el package excepciones
@@ -367,17 +443,21 @@ public class ControlRecetas {
 
 	// [Axel] Agrega una imagen a una receta existente
 	public void addFoto(int posReceta, Image foto) throws RecetaNoExisteException {
-		if (recetas == null || posReceta < 0 || posReceta >= recetas.size()) {
+		if (!verificarExistenciaReceta(posReceta)) {
 			throw new RecetaNoExisteException("La receta no existe.");
 		}
-		if (foto != null) {
-			Receta receta = recetas.get(posReceta);
-			receta.setFoto(foto);
+		if (foto == null) {
+			throw new IllegalArgumentException("Debe haber una fotografía.");
 		}
+		recetas.get(posReceta).setFoto(foto);
 	}
 
 	// [Axel] Elimina una foto de una receta o lanza FotoNoExisteException
-	public void borrarFoto(int posReceta, int posFoto) throws FotoNoExisteException {
+	public void borrarFoto(int posReceta, int posFoto) throws RecetaNoExisteException, FotoNoExisteException {
+		if (!verificarExistenciaReceta(posReceta)) {
+			throw new RecetaNoExisteException("La receta no existe.");
+		}
+		
 		if (!verificarExistenciaFoto(posReceta, posFoto)) {
 			throw new FotoNoExisteException("La foto indicada no existe en la receta.");
 		}

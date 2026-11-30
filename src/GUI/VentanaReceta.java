@@ -14,10 +14,12 @@ import Logica.Receta;
 import Logica.Dificultad;
 import Logica.Linea;
 import Logica.Ingrediente;
+import Logica.Utensilio;
+import Logica.Etiqueta;
 
 public class VentanaReceta extends JFrame{
 	private JPanel panelFotos;
-	private List<File> fotos;
+	private List<Image> fotos;
 	
 	private JTextField txtNombre;
 	private JComboBox<Dificultad> cmbDificultad;
@@ -27,8 +29,8 @@ public class VentanaReceta extends JFrame{
 	private JTable tablaIngredientes;
 	private DefaultTableModel modeloIngredientes;
 	
-	private JList<String> listaUtensilios;
-	private DefaultListModel<String> modeloUtensilios;
+	private JTable tablautensilios;
+	private DefaultTableModel modeloUtensilios;
 	
 	private JList<String> listaEtiquetas;
 	private DefaultListModel<String> modeloEtiquetas;
@@ -38,6 +40,10 @@ public class VentanaReceta extends JFrame{
 	private JButton btnEditar;
 	private JButton btnGuardar;
 	private JButton btnCancelar;
+	private JButton btnAgregarIngrediente;
+	private JButton btnAgregarUtensilio;
+	private JButton btnAgregarEtiqueta;
+	private JButton btnEliminarEtiqueta;
 	
 	private ControlRecetas control;
 	private Receta receta;
@@ -61,6 +67,10 @@ public class VentanaReceta extends JFrame{
 		
 		hacerInterfaz();
 		cargarIngredientes();
+		cargarUtensilios();
+		if (modo != Modo.AGREGAR && receta != null) {
+			cargarDatosReceta();
+		}
 		configurarModo();
 	}
 	private void hacerInterfaz() {
@@ -92,6 +102,7 @@ public class VentanaReceta extends JFrame{
 		txtTiempo = new JTextField();
 		txtPorciones = new JTextField();
 		cmbDificultad = new JComboBox<>(Dificultad.values());
+		cmbDificultad.setSelectedIndex(-1);
 		
 		panelInformacion.add(new JLabel("Nombre: "));
 		panelInformacion.add(txtNombre);
@@ -141,7 +152,7 @@ public class VentanaReceta extends JFrame{
 		panelIngredientes.add(new JScrollPane(tablaIngredientes), BorderLayout.CENTER);
 		
 		JPanel botonesIngredientes = new JPanel();
-		JButton btnAgregarIngrediente = new JButton("Nuevo Ingrediente");
+		btnAgregarIngrediente = new JButton("Nuevo Ingrediente");
 		botonesIngredientes.add(btnAgregarIngrediente);
 		panelIngredientes.add(botonesIngredientes, BorderLayout.SOUTH);
 		btnAgregarIngrediente.addActionListener(e -> {
@@ -154,24 +165,43 @@ public class VentanaReceta extends JFrame{
 		
 		JPanel panelUtensilios = new JPanel(new BorderLayout(5, 5));
 		panelUtensilios.setBorder(BorderFactory.createTitledBorder("Utensilios"));
-		modeloUtensilios = new DefaultListModel<>();
-		listaUtensilios = new JList<>(modeloUtensilios);
-		panelUtensilios.add(new JScrollPane(listaUtensilios), BorderLayout.CENTER);
+		modeloUtensilios = new DefaultTableModel(
+				new Object[] {"Utensilio", "Seleccionar"}, 0
+			) {
+			@Override
+			public Class<?> getColumnClass(int columna){
+				return columna == 1 ? Boolean.class : String.class;
+			}
+			@Override
+			public boolean isCellEditable(int fila, int columna) {
+				return columna == 1;
+			}
+		};
+		tablautensilios = new JTable(modeloUtensilios);
+		JScrollPane scrollUtensilios = new JScrollPane(tablautensilios);
+		scrollUtensilios.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+		
+		tablautensilios.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
+		
+		panelUtensilios.add(scrollUtensilios, BorderLayout.CENTER);
 		JPanel botonesUtensilios = new JPanel();
-		JButton btnAgregarUtensilio = new JButton("+");
-		JButton btnEliminarUtensilio = new JButton("-");
-		botonesUtensilios.add(btnEliminarUtensilio);
+		btnAgregarUtensilio = new JButton("Agregar un nuevo utensilio");
 		botonesUtensilios.add(btnAgregarUtensilio);
 		panelUtensilios.add(botonesUtensilios, BorderLayout.SOUTH);
-		btnAgregarUtensilio.addActionListener(e -> {String utensilio = JOptionPane.showInputDialog(this, "Nombre del utensilio: ");
-				if (utensilio != null && !utensilio.trim().isEmpty()) {
-					modeloUtensilios.addElement(utensilio);
-				}
-		});
-		btnEliminarUtensilio.addActionListener(e -> {int indice = listaUtensilios.getSelectedIndex();
-				if (indice != -1) {
-					modeloUtensilios.remove(indice);
-				}
+		
+		btnAgregarUtensilio.addActionListener(e -> {
+			int cantidadAntes = control.verListaUtensilios().size();
+			VentantaNuevoUtensilio ventana = new VentantaNuevoUtensilio(this, control);
+			ventana.setVisible(true);
+			int cantidadDespues = control.verListaUtensilios().size();
+			
+			if (cantidadDespues < cantidadAntes) {
+				List<Utensilio> utensilios = control.verListaUtensilios();
+				Utensilio nuevo = utensilios.get(utensilios.size()-1);
+				modeloUtensilios.addRow(new Object[] {
+						nuevo.getNombre(), false
+				});
+			}
 		});
 		panelIzquierdo.add(panelUtensilios);
 		
@@ -185,8 +215,8 @@ public class VentanaReceta extends JFrame{
 		panelEtiquetas.add(new JScrollPane(listaEtiquetas), BorderLayout.CENTER);
 		
 		JPanel botonesEtiquetas = new JPanel();
-		JButton btnAgregarEtiqueta = new JButton("+");
-		JButton btnEliminarEtiqueta = new JButton("-");
+		btnAgregarEtiqueta = new JButton("+");
+		btnEliminarEtiqueta = new JButton("-");
 		botonesEtiquetas.add(btnEliminarEtiqueta);
 		botonesEtiquetas.add(btnAgregarEtiqueta);
 		panelEtiquetas.add(botonesEtiquetas, BorderLayout.SOUTH);
@@ -228,14 +258,15 @@ public class VentanaReceta extends JFrame{
 			modo = Modo.EDITAR;
 			configurarModo();
 		});
-		btnGuardar.addActionListener(e -> {
-			JOptionPane.showMessageDialog(this, "Cambios preparados para guardar.");
-			modo = Modo.VER;
-			configurarModo();
-		});
+		btnGuardar.addActionListener(e -> guardarReceta());
+		
 		btnCancelar.addActionListener(e -> {
-			modo = Modo.VER;
-			configurarModo();
+			if (modo == Modo.AGREGAR) {
+				dispose();
+			}else {
+				modo = Modo.VER;
+				configurarModo();
+			}
 		});
 		add(panelPrincipal);
 	}
@@ -247,25 +278,27 @@ public class VentanaReceta extends JFrame{
 		if (resultado == JFileChooser.APPROVE_OPTION) {
 			File[] archivos = selector.getSelectedFiles();
 			for (File archivo : archivos) {
-				fotos.add(archivo);
-				mostrarFotografias(archivo);
+				Image imagen = new ImageIcon(archivo.getAbsolutePath()
+						).getImage();
+				fotos.add(imagen);
+				mostrarFotografias(imagen);
 			}
 			panelFotos.revalidate();
 			panelFotos.repaint();
 		}
 	}
-	private void mostrarFotografias(File archivo) {
+	private void mostrarFotografias(Image imagen) {
 		JPanel tarjetaFoto = new JPanel(new BorderLayout(2, 2));
 		tarjetaFoto.setPreferredSize(new Dimension(100, 100));
 		tarjetaFoto.setBorder(BorderFactory.createLineBorder(Color.GRAY));
-		ImageIcon icono = new ImageIcon(archivo.getAbsolutePath());
-		Image imagen = icono.getImage().getScaledInstance(90, 75, Image.SCALE_SMOOTH);
+		Image imagenEscalada = imagen.getScaledInstance(90, 75, Image.SCALE_SMOOTH);
 		
-		JLabel etiquetaFoto = new JLabel(new ImageIcon(imagen));
+		JLabel etiquetaFoto = new JLabel(new ImageIcon(imagenEscalada));
 		etiquetaFoto.setHorizontalAlignment(SwingConstants.CENTER);
 		JButton btnEliminar = new JButton("X");
+		btnEliminar.setVisible(modo != Modo.VER);
 		btnEliminar.addActionListener(e -> {
-			fotos.remove(archivo);
+			fotos.remove(imagen);
 			panelFotos.remove(tarjetaFoto);
 			panelFotos.revalidate();
 			panelFotos.repaint();
@@ -288,21 +321,139 @@ public class VentanaReceta extends JFrame{
 		}
 	}
 	
-	private void configurarModo() {
-		boolean editar = modo != Modo.VER;
-		
-		txtNombre.setEditable(editar);
-		txtTiempo.setEditable(editar);
-		txtPorciones.setEditable(editar);
-		cmbDificultad.setEnabled(editar);
-		tablaIngredientes.setEnabled(editar);
-		listaUtensilios.setEnabled(editar);
-		listaEtiquetas.setEnabled(editar);
-		txtProcedimiento.setEditable(editar);
-		btnEditar.setVisible(modo == Modo.VER);
-		btnGuardar.setVisible(editar);
-		btnCancelar.setVisible(editar);
+	private void cargarUtensilios() {
+		modeloUtensilios.setRowCount(0);
+		List<Utensilio> utensilios = control.verListaUtensilios();
+		for (Utensilio utensilio : utensilios) {
+			modeloUtensilios.addRow(new Object[] {
+					utensilio.getNombre(), false
+			});
+		}
 	}
+	
+	private boolean obtenerListasSeleccionadas() {
+		lineas.clear();
+		for (int i = 0; i < modeloIngredientes.getRowCount(); i++) {
+			boolean seleccionado = Boolean.TRUE.equals(modeloIngredientes.getValueAt(i,0));
+			if (seleccionado) {
+				String nombreIngrediente = modeloIngredientes.getValueAt(i, 1).toString();
+				String cantidad = modeloIngredientes.getValueAt(i, 2).toString().trim();
+				if (cantidad.isEmpty()) {
+					JOptionPane.showMessageDialog(this, "Debe indicar la cantidad de: "+ nombreIngrediente);
+					lineas.clear();
+					return false;
+					}
+				for (Ingrediente ingrediente : control.verListaIngredientes()) {
+					if (ingrediente.getNombre().equalsIgnoreCase(nombreIngrediente)) {
+						lineas.add(new Linea(cantidad, ingrediente));
+						break;
+					}
+			     }
+			}
+		}
+		if (lineas.isEmpty()) {
+			JOptionPane.showMessageDialog(this, "Debe seleccionar al menos un ingrediente.");
+			return false;
+		}
+		return true;
+	}
+	
+	private void guardarReceta() {
+		if (!obtenerListasSeleccionadas()) {
+			return;
+		}
+		try {
+			String nombre = txtNombre.getText().trim();
+			String procedimineto = txtProcedimiento.getText().trim();
+			Double tiempo = txtTiempo.getText().trim().isEmpty()
+					? null : Double.valueOf(txtTiempo.getText().trim());
+			Integer porciones = txtPorciones.getText().trim().isEmpty()
+					? null : Integer.valueOf(txtPorciones.getText().trim());
+			Dificultad dificultad = (Dificultad) cmbDificultad.getSelectedItem();
+			
+			if (cmbDificultad.getSelectedItem() == null) {
+				JOptionPane.showMessageDialog(this, "Debe seleccionar un nivel de dificultad.");
+				return;
+			}
+			List<Utensilio> utensilios = new ArrayList<>();
+			for (int i = 0; i < modeloUtensilios.getRowCount(); i++) {
+				boolean seleccionado = Boolean.TRUE.equals(
+						modeloUtensilios.getValueAt(i, 1));
+				if (seleccionado) {
+					String nombreUtensilio = modeloUtensilios.getValueAt(i, 0).toString();
+					for (Utensilio utensilio : control.verListaUtensilios()) {
+						if (utensilio.getNombre().equalsIgnoreCase(nombreUtensilio)) {
+							utensilios.add(utensilio);
+							break;
+						}
+					}
+				}
+			}
+			List<Etiqueta> etiquetas = new ArrayList<>();
+			for (int i = 0; i < modeloEtiquetas.size(); i++) {
+				etiquetas.add(new Etiqueta(modeloEtiquetas.get(i)));
+			}
+			if (modo == Modo.AGREGAR) {
+				control.addReceta(nombre, tiempo, porciones, procedimineto, fotos, dificultad, utensilios, etiquetas, lineas);
+			} else if (modo == Modo.EDITAR) {
+				int posicion = control.verListaRecetas().indexOf(receta);
+				if (posicion == -1) {
+					JOptionPane.showMessageDialog(this,  "No se encontró la receta.");
+					return;
+				}
+				control.editReceta(posicion, nombre, tiempo, porciones, procedimineto, fotos, dificultad, utensilios, etiquetas, lineas);
+			}
+			JOptionPane.showMessageDialog(this,  "Receta guardada correctamente");
+			dispose();
+		} catch (Exception e) {
+			JOptionPane.showMessageDialog(this,  e.getMessage(), "ERROR al guardar", JOptionPane.ERROR_MESSAGE);
+		}
+	}
+	
+	private void configurarModo() {
+	    boolean editar = modo != Modo.VER;
+
+	    txtNombre.setEditable(editar);
+	    txtTiempo.setEditable(editar);
+	    txtPorciones.setEditable(editar);
+	    cmbDificultad.setEnabled(editar);
+
+	    tablaIngredientes.setEnabled(editar);
+	    tablautensilios.setEnabled(editar);
+	    listaEtiquetas.setEnabled(editar);
+	    txtProcedimiento.setEditable(editar);
+	    
+	    btnAgregarFoto.setVisible(editar);
+	    btnAgregarFoto.setEnabled(editar);
+
+	    btnAgregarIngrediente.setEnabled(editar);
+	    btnAgregarUtensilio.setEnabled(editar);
+	    btnAgregarEtiqueta.setEnabled(editar);
+	    btnEliminarEtiqueta.setEnabled(editar);
+
+	    btnEditar.setVisible(false);
+	    btnGuardar.setVisible(editar);
+	    btnCancelar.setVisible(editar);
+	}
+	
+	private void cargarDatosReceta() {
+	    txtNombre.setText(receta.getNombre());
+	    txtTiempo.setText(String.valueOf(receta.getTiempo()));
+	    txtPorciones.setText(String.valueOf(receta.getPorciones()));
+	    cmbDificultad.setSelectedItem(receta.getDificultad());
+	    txtProcedimiento.setText(receta.getProcedimiento());
+	    for (Linea linea : receta.getLineas()) {
+	    	for (int i = 0; i < modeloIngredientes.getRowCount(); i++) {
+	    		String nombreIngrediente = modeloIngredientes.getValueAt(i, 1).toString();
+	    		if (nombreIngrediente.equalsIgnoreCase(linea.getIngrediente().getNombre())) {
+	    			modeloIngredientes.setValueAt(true, i, 0);
+	    			modeloIngredientes.setValueAt(linea.getCantidad(), i, 2);
+	    			break;
+	    		}
+	    	}
+	    }
+	}
+	
 	public enum Modo {
 		VER, AGREGAR, EDITAR}
 	

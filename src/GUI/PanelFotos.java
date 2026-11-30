@@ -208,6 +208,8 @@ public class PanelFotos extends JPanel {
 					} catch (FotoNoExisteException ex) {
 						JOptionPane.showMessageDialog(this, ex.getMessage(),
 								"Aviso", JOptionPane.WARNING_MESSAGE);
+					} catch (RecetaNoExisteException e) {
+						JOptionPane.showMessageDialog(this, e.getMessage(), "Aviso", JOptionPane.WARNING_MESSAGE);
 					}
 				}
 

@@ -11,6 +11,8 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.BorderFactory;
@@ -316,14 +318,34 @@ public class VentanaRecetas extends JFrame {
 	private void editarReceta() {
 		int fila = obtenerUnaFilaMarcada();
 		if (fila >= 0) {
-			Mensajes.info(this, "La pantalla para editar recetas aún no está disponible.");
+			try { 
+				Receta receta = control.verReceta(fila);
+				VentanaReceta ventana = new VentanaReceta(
+						control, receta, VentanaReceta.Modo.EDITAR);
+				ventana.addWindowListener(new WindowAdapter() {
+					@Override
+					public void windowClosed(WindowEvent e) {
+						cargarTabla();
+					}
+				});
+				ventana.setVisible(true);
+		} catch (RecetaNoExisteException e) {
+			Mensajes.error(this, e.getMessage());
+		   }
 		}
 	}
 
 	private void verReceta() {
 		int fila = obtenerUnaFilaMarcada();
 		if (fila >= 0) {
-			Mensajes.info(this, "La pantalla para ver recetas aún no está disponible.");
+			try {
+			Receta receta = control.verReceta(fila);
+			VentanaReceta ventana = new VentanaReceta(
+					control, receta, VentanaReceta.Modo.VER);
+			ventana.setVisible(true);
+			} catch (RecetaNoExisteException e) {
+				Mensajes.error(this, e.getMessage());
+			}
 		}
 	}
 }
