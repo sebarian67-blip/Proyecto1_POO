@@ -28,8 +28,8 @@ public class ControlRecetas {
 	private List<Etiqueta> etiquetas;
 	private List<Utensilio> utensilios;
 	private Filtrar estrategiaFiltro; // [Axel] Estrategia activa para aplicar filtros
-        private static ControlRecetas instance; //para el singleton
-        private static final String ARCHIVO = "datos.dat"; //esto guarda el nombre del archivo en un solo lugar, está en la carpeta del proyecto.
+  private static ControlRecetas instance; //para el singleton
+  private static final String ARCHIVO = "datos.dat"; //esto guarda el nombre del archivo en un solo lugar, está en la carpeta del proyecto.
 	
 	private ControlRecetas(List<Ingrediente> ingredientes, List<Receta> recetas, List<Etiqueta> etiquetas,
 			List<Utensilio> utensilios) {
