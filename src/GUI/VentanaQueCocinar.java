@@ -8,7 +8,13 @@ import Logica.Dificultad;
 import Logica.Etiqueta;
 import Logica.Receta;
 import java.awt.BorderLayout;
+
+import java.awt.Color;
+
 import java.awt.FlowLayout;
+
+import java.awt.Font;
+
 import java.awt.GridLayout;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +27,9 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+
+import javax.swing.border.TitledBorder;
+
 import javax.swing.table.DefaultTableModel;
 
 public class VentanaQueCocinar extends JFrame {
@@ -30,6 +39,13 @@ public class VentanaQueCocinar extends JFrame {
 		"30 a 60 min",
 		"Más de 60 min"
 	};
+
+	//cosas para el estilo... no lo entenderían XD
+	private static final Color ROJO = new Color(218, 41, 28);
+	private static final Color AMARILLO = new Color(255, 199, 44);
+	private static final Color OSCURO = new Color(39, 37, 31);
+	private static final Color BLANCO = Color.WHITE;
+
 
 	private ControlRecetas control;
 
@@ -65,14 +81,21 @@ public class VentanaQueCocinar extends JFrame {
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 		setLayout(new BorderLayout(10, 10));
+		
+		getContentPane().setBackground(BLANCO);
+		
 	}
 
 	private void inicializarComponentes() {
 		JPanel panelSuperior = new JPanel(new BorderLayout(5, 5));
 		panelSuperior.setBorder(BorderFactory.createEmptyBorder(10, 10, 0, 10));
+		panelSuperior.setBackground(BLANCO);
 
 		JPanel panelFiltros = new JPanel(new GridLayout(3, 2, 8, 6));
-		panelFiltros.setBorder(BorderFactory.createTitledBorder("Filtros"));
+
+		panelFiltros.setBorder(crearBordeTitulo("Filtros"));
+		panelFiltros.setBackground(BLANCO);
+
 
 		chkDuracion = new JCheckBox("Duración");
 		cmbDuracion = new JComboBox<>(OPCIONES_DURACION);
@@ -89,6 +112,15 @@ public class VentanaQueCocinar extends JFrame {
 		cmbEtiqueta.setEnabled(false);
 		chkEtiqueta.addActionListener(e -> cmbEtiqueta.setEnabled(chkEtiqueta.isSelected()));
 
+
+		estilizarCheck(chkDuracion);
+		estilizarCheck(chkDificultad);
+		estilizarCheck(chkEtiqueta);
+		estilizarCombo(cmbDuracion);
+		estilizarCombo(cmbDificultad);
+		estilizarCombo(cmbEtiqueta);
+
+
 		panelFiltros.add(chkDuracion);
 		panelFiltros.add(cmbDuracion);
 		panelFiltros.add(chkDificultad);
@@ -97,8 +129,15 @@ public class VentanaQueCocinar extends JFrame {
 		panelFiltros.add(cmbEtiqueta);
 
 		JPanel panelAccionesFiltro = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
+
+		panelAccionesFiltro.setBackground(BLANCO);
+
 		btnLimpiar = new JButton("Limpiar");
 		btnFiltrar = new JButton("Aplicar filtros");
+
+		estilizarBoton(btnLimpiar);
+		estilizarBoton(btnFiltrar);
+
 
 		btnLimpiar.addActionListener(e -> limpiarFiltros());
 		btnFiltrar.addActionListener(e -> actualizarResultados());
@@ -120,15 +159,66 @@ public class VentanaQueCocinar extends JFrame {
 		tablaRecetas = new JTable(modeloTabla);
 		tablaRecetas.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
 
+		tablaRecetas.setRowHeight(26);
+		tablaRecetas.setFont(new Font("Arial", Font.PLAIN, 15));
+		tablaRecetas.setBackground(BLANCO);
+		tablaRecetas.setForeground(OSCURO);
+		tablaRecetas.setSelectionBackground(AMARILLO);
+		tablaRecetas.setSelectionForeground(OSCURO);
+		tablaRecetas.getTableHeader().setFont(new Font("Arial", Font.BOLD, 15));
+		tablaRecetas.getTableHeader().setBackground(ROJO);
+		tablaRecetas.getTableHeader().setForeground(BLANCO);
+		tablaRecetas.getTableHeader().setOpaque(true);
+
+
 		JScrollPane scrollTabla = new JScrollPane(tablaRecetas);
 		scrollTabla.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
+
+		scrollTabla.setBackground(BLANCO);
+		scrollTabla.getViewport().setBackground(BLANCO);
+
 		add(scrollTabla, BorderLayout.CENTER);
 
 		JPanel panelInferior = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 8));
+
+		panelInferior.setBackground(ROJO);
+
 		btnVer = new JButton("Ver");
+		estilizarBoton(btnVer);
+
 		btnVer.addActionListener(e -> verRecetaSeleccionada());
 		panelInferior.add(btnVer);
 		add(panelInferior, BorderLayout.SOUTH);
+	}
+
+	private TitledBorder crearBordeTitulo(String titulo) {
+		TitledBorder borde = BorderFactory.createTitledBorder(titulo);
+		borde.setTitleColor(ROJO);
+		borde.setTitleFont(new Font("Arial", Font.BOLD, 14));
+		return borde;
+	}
+
+	private void estilizarBoton(JButton boton) {
+		boton.setFont(new Font("Arial", Font.BOLD, 15));
+		boton.setBackground(AMARILLO);
+		boton.setForeground(OSCURO);
+		boton.setOpaque(true);
+		boton.setContentAreaFilled(true);
+		boton.setBorderPainted(false);
+		boton.setFocusPainted(false);
+	}
+
+	private void estilizarCheck(JCheckBox check) {
+		check.setFont(new Font("Arial", Font.BOLD, 14));
+		check.setBackground(BLANCO);
+		check.setForeground(OSCURO);
+		check.setFocusPainted(false);
+	}
+
+	private void estilizarCombo(JComboBox<?> combo) {
+		combo.setFont(new Font("Arial", Font.PLAIN, 14));
+		combo.setBackground(BLANCO);
+		combo.setForeground(OSCURO);
 	}
 
 	public void cargarOpcionesEtiquetas() {
@@ -227,7 +317,7 @@ public class VentanaQueCocinar extends JFrame {
 			Receta seleccionada = recetasMostradas.get(fila);
 			if (seleccionada != null) {
 				// Ajusta el constructor o método de modo VER según la firma final de VentanaReceta
-				VentanaReceta ventana = new VentanaReceta(control, seleccionada, true);
+				VentanaReceta ventana = new VentanaReceta(control, seleccionada, VentanaReceta.Modo.VER);
 				ventana.setVisible(true);
 			}
 		} else {
