@@ -6,6 +6,9 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
+// [NUEVO] Importaciones para escuchar el cierre de ventanas hijas y devolver el control al menú
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -112,11 +115,27 @@ public class VentanaPrincipal extends JFrame {
 		return boton;
 	}
 
-	// Si la ventana no existe o ya se cerró, se crea. Si sigue abierta, solo se trae al frente.
+	// [NUEVO] Oculta el menú y registra retorno automático cuando se cierra la ventana hija
+	private void mostrarVentanaExclusiva(JFrame ventanaHija, Runnable limpiarReferencia) {
+		ventanaHija.addWindowListener(new WindowAdapter() {
+			@Override
+			public void windowClosed(WindowEvent e) {
+				limpiarReferencia.run();
+				setLocationRelativeTo(ventanaHija);
+				setVisible(true);
+				toFront();
+			}
+		});
+		setVisible(false);
+		ventanaHija.setLocationRelativeTo(null);
+		ventanaHija.setVisible(true);
+	}
+
+	// [NUEVO] Solo existe una ventana visible a la vez; si ya está abierta, se enfoca
 	private void abrirRecetas() {
 		if (ventanaRecetas == null || !ventanaRecetas.isDisplayable()) {
 			ventanaRecetas = new VentanaRecetas();
-			ventanaRecetas.setVisible(true);
+			mostrarVentanaExclusiva(ventanaRecetas, () -> ventanaRecetas = null);
 		} else {
 			ventanaRecetas.setState(JFrame.NORMAL);
 			ventanaRecetas.toFront();
@@ -126,7 +145,7 @@ public class VentanaPrincipal extends JFrame {
 	private void abrirQueCocinar() {
 		if (ventanaQueCocinar == null || !ventanaQueCocinar.isDisplayable()) {
 			ventanaQueCocinar = new VentanaQueCocinar(control);
-			ventanaQueCocinar.setVisible(true);
+			mostrarVentanaExclusiva(ventanaQueCocinar, () -> ventanaQueCocinar = null);
 		} else {
 			ventanaQueCocinar.setState(JFrame.NORMAL);
 			ventanaQueCocinar.toFront();
@@ -136,7 +155,7 @@ public class VentanaPrincipal extends JFrame {
 	private void abrirAlacena() {
 		if (ventanaIngredientes == null || !ventanaIngredientes.isDisplayable()) {
 			ventanaIngredientes = new VentanaIngredientes(control);
-			ventanaIngredientes.setVisible(true);
+			mostrarVentanaExclusiva(ventanaIngredientes, () -> ventanaIngredientes = null);
 		} else {
 			ventanaIngredientes.setState(JFrame.NORMAL);
 			ventanaIngredientes.toFront();
@@ -146,7 +165,7 @@ public class VentanaPrincipal extends JFrame {
 	private void abrirUtensilios() {
 		if (ventanaUtensilios == null || !ventanaUtensilios.isDisplayable()) {
 			ventanaUtensilios = new VentanaUtensilios(control);
-			ventanaUtensilios.setVisible(true);
+			mostrarVentanaExclusiva(ventanaUtensilios, () -> ventanaUtensilios = null);
 		} else {
 			ventanaUtensilios.setState(JFrame.NORMAL);
 			ventanaUtensilios.toFront();

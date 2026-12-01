@@ -11,8 +11,7 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
+// [NUEVO] Se elimina WindowAdapter/WindowEvent si ya no se usan listeners externos con JDialog modal
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.BorderFactory;
@@ -258,7 +257,7 @@ public class VentanaRecetas extends JFrame {
 		boton.setBackground(disponible ? AMARILLO : AMARILLO_APAGADO);
 		boton.setForeground(disponible ? OSCURO : GRIS_TEXTO);
 	}
-	
+
 	//barra de abajo con el botón para cerrar esta ventana y volver al menú
 	private JPanel crearPanelInferior() {
 		JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 15, 12));
@@ -286,8 +285,10 @@ public class VentanaRecetas extends JFrame {
 	}
 
 	private void agregarReceta() {
-		VentanaReceta ventana = new VentanaReceta(control, null, VentanaReceta.Modo.AGREGAR);
+		// [NUEVO] Se pasa 'this' como owner para modalidad y se recarga la tabla al cerrar
+		VentanaReceta ventana = new VentanaReceta(this, control, null, VentanaReceta.Modo.AGREGAR);
 		ventana.setVisible(true);
+		cargarTabla();
 	}
 
 	private void eliminarRecetas() {
@@ -318,20 +319,16 @@ public class VentanaRecetas extends JFrame {
 	private void editarReceta() {
 		int fila = obtenerUnaFilaMarcada();
 		if (fila >= 0) {
-			try { 
+			try {
 				Receta receta = control.verReceta(fila);
+				// [NUEVO] Modal con owner 'this'; al ser APPLICATION_MODAL, setVisible bloquea hasta cerrar
 				VentanaReceta ventana = new VentanaReceta(
-						control, receta, VentanaReceta.Modo.EDITAR);
-				ventana.addWindowListener(new WindowAdapter() {
-					@Override
-					public void windowClosed(WindowEvent e) {
-						cargarTabla();
-					}
-				});
+						this, control, receta, VentanaReceta.Modo.EDITAR);
 				ventana.setVisible(true);
-		} catch (RecetaNoExisteException e) {
-			Mensajes.error(this, e.getMessage());
-		   }
+				cargarTabla(); // [NUEVO] Refresca al regresar de la ventana modal
+			} catch (RecetaNoExisteException e) {
+				Mensajes.error(this, e.getMessage());
+			}
 		}
 	}
 
@@ -339,10 +336,11 @@ public class VentanaRecetas extends JFrame {
 		int fila = obtenerUnaFilaMarcada();
 		if (fila >= 0) {
 			try {
-			Receta receta = control.verReceta(fila);
-			VentanaReceta ventana = new VentanaReceta(
-					control, receta, VentanaReceta.Modo.VER);
-			ventana.setVisible(true);
+				Receta receta = control.verReceta(fila);
+				// [NUEVO] Se pasa 'this' como owner para modalidad
+				VentanaReceta ventana = new VentanaReceta(
+						this, control, receta, VentanaReceta.Modo.VER);
+				ventana.setVisible(true);
 			} catch (RecetaNoExisteException e) {
 				Mensajes.error(this, e.getMessage());
 			}

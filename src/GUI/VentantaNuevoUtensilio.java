@@ -5,10 +5,13 @@ import java.awt.*;
 import Control.ControlRecetas;
 
 public class VentantaNuevoUtensilio extends JDialog {
+	// [NUEVO] Identificador de serialización para evitar advertencias del compilador
+	private static final long serialVersionUID = 1L;
 	private ControlRecetas control;
 	private JTextField txtNombre;
-	
-	public VentantaNuevoUtensilio(VentanaReceta padre, ControlRecetas control) {
+
+	// [NUEVO] Recibe JDialog como padre para coincidir con VentanaReceta modal
+	public VentantaNuevoUtensilio(JDialog padre, ControlRecetas control) {
 		super(padre, "Nuevo Utensilio", true);
 		this.control = control;
 		setLayout(new BorderLayout(10, 10));
@@ -37,15 +40,18 @@ public class VentantaNuevoUtensilio extends JDialog {
 	private void guardarUtensilio() {
 		String nombre = txtNombre.getText().trim();
 		if (nombre.isEmpty()) {
-			JOptionPane.showMessageDialog(this, "Debe ingresar un nombre");
+			// [NUEVO] Usa Mensajes.info en lugar de JOptionPane directo
+			Mensajes.info(this, "Debe ingresar un nombre");
 			return;
 		}
 		try {
 			control.addUtensilio(nombre);
-			JOptionPane.showMessageDialog(this, "Ingrediente agregado correctamente.");
+			// [NUEVO] Corrige el texto del mensaje de éxito a utensilio y usa Mensajes.info
+			Mensajes.info(this, "Utensilio agregado correctamente.");
 			dispose();
 		} catch(Exception e) {
-			JOptionPane.showMessageDialog(this, e.getMessage(), "ERROR", JOptionPane.ERROR_MESSAGE);
+			// [NUEVO] Usa Mensajes.error en lugar de JOptionPane directo
+			Mensajes.error(this, e.getMessage());
 		}
 	}
 }

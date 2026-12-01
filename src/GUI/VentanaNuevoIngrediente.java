@@ -7,9 +7,13 @@ import Control.ControlRecetas;
 //Esta ventana es para añadir un ingrediente nuevo en la ventana de Receta.
 
 public class VentanaNuevoIngrediente extends JDialog{
+	// [NUEVO] Identificador de serialización para evitar advertencias del compilador
+	private static final long serialVersionUID = 1L;
 	private ControlRecetas control;
 	private JTextField txtNombre;
-	public VentanaNuevoIngrediente(VentanaReceta padre, ControlRecetas control) {
+
+	// [NUEVO] Recibe JDialog como padre para coincidir con VentanaReceta modal
+	public VentanaNuevoIngrediente(JDialog padre, ControlRecetas control) {
 		super(padre, "Nuevo Ingrediente", true);
 		this.control = control;
 		
@@ -38,15 +42,18 @@ public class VentanaNuevoIngrediente extends JDialog{
 	private void guardarIngrediente() {
 		String nombre = txtNombre.getText().trim();
 		if (nombre.isEmpty()) {
-			JOptionPane.showMessageDialog(this, "Debe ingresar un nombre");
+			// [NUEVO] Usa Mensajes.info en lugar de JOptionPane directo
+			Mensajes.info(this, "Debe ingresar un nombre");
 			return;
 		}
 		try {
 			control.addIngrediente(nombre);
-			JOptionPane.showMessageDialog(this, "Ingrediente agregado correctamente.");
+			// [NUEVO] Usa Mensajes.info en lugar de JOptionPane directo
+			Mensajes.info(this, "Ingrediente agregado correctamente.");
 			dispose();
 		} catch(Exception e) {
-			JOptionPane.showMessageDialog(this, e.getMessage(), "ERROR", JOptionPane.ERROR_MESSAGE);
+			// [NUEVO] Usa Mensajes.error en lugar de JOptionPane directo
+			Mensajes.error(this, e.getMessage());
 		}
 	}
 
