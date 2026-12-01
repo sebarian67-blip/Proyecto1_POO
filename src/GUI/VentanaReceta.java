@@ -71,6 +71,7 @@ public class VentanaReceta extends JDialog {
 	private JButton btnCancelar;
 	private JButton btnAgregarIngrediente;
 	private JButton btnAgregarUtensilio;
+	private JButton btnVolver;
 
 	private Control control;
 	private Receta receta;
@@ -296,18 +297,23 @@ public class VentanaReceta extends JDialog {
 		btnEditar = new JButton("Editar");
 		btnGuardar = new JButton("Guardar");
 		btnCancelar = new JButton("Cancelar");
+		btnVolver = new JButton("Volver");
 		estilizarBoton(btnEditar);
 		estilizarBoton(btnGuardar);
 		estilizarBoton(btnCancelar);
+		estilizarBoton(btnVolver);
 		panelBotones.add(btnEditar);
 		panelBotones.add(btnGuardar);
 		panelBotones.add(btnCancelar);
+		panelBotones.add(btnVolver);
 
 		btnEditar.addActionListener(e -> {
 			modo = Modo.EDITAR;
 			configurarModo();
 			marcarEstadoLimpio(); //toma el estado actual como base al entrar a EDITAR
 		});
+		
+		btnVolver.addActionListener(e-> dispose());
 		btnGuardar.addActionListener(e -> guardarReceta());
 
 		//Cancelar hace lo mismo que la X de la ventana
@@ -606,6 +612,7 @@ public class VentanaReceta extends JDialog {
 		btnAgregarUtensilio.setEnabled(editar);
 
 		btnEditar.setVisible(modo == Modo.VER);
+		btnVolver.setVisible(modo == Modo.VER);
 		btnGuardar.setVisible(editar);
 		btnCancelar.setVisible(editar);
 

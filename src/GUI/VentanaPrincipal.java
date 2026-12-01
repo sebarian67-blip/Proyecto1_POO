@@ -56,6 +56,7 @@ public class VentanaPrincipal extends JFrame {
 	private JButton btnRecetas;
 	private JButton btnAlacena;
 	private JButton btnUtensilios;
+	private JButton btnSalir;
 
 	public VentanaPrincipal() {
 		control = Control.getInstance(); // al pedirlo por primera vez se cargan los datos guardados
@@ -88,23 +89,26 @@ public class VentanaPrincipal extends JFrame {
 		menu.setPreferredSize(new Dimension(230, 0));
 		menu.setBorder(BorderFactory.createEmptyBorder(30, 20, 30, 20));
 
-		JPanel botones = new JPanel(new GridLayout(4, 1, 0, 18));
+		JPanel botones = new JPanel(new GridLayout(5, 1, 0, 18));
 		botones.setOpaque(false);
 
 		btnQueCocinar = crearBoton("\uD83C\uDF72", "¿Qué cocinar?");
 		btnRecetas = crearBoton("\uD83D\uDCD6", "Recetas");
 		btnAlacena = crearBoton("\uD83C\uDF45", "Alacena");
 		btnUtensilios = crearBoton("\uD83D\uDD2A", "Utensilios");
+		btnSalir = crearBoton("\u274C", "Salir");
 
 		btnQueCocinar.addActionListener(e -> abrirQueCocinar());
 		btnRecetas.addActionListener(e -> abrirRecetas());
 		btnAlacena.addActionListener(e -> abrirAlacena());
 		btnUtensilios.addActionListener(e -> abrirUtensilios());
+		btnSalir.addActionListener(e->System.exit(0));
 
 		botones.add(btnQueCocinar);
 		botones.add(btnRecetas);
 		botones.add(btnAlacena);
 		botones.add(btnUtensilios);
+		botones.add(btnSalir);
 
 		menu.add(botones, BorderLayout.NORTH);
 		return menu;

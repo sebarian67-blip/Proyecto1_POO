@@ -60,6 +60,7 @@ public class VentanaQueCocinar extends JFrame {
 	private JButton btnFiltrar;
 	private JButton btnLimpiar;
 	private JButton btnVer;
+	private JButton btnVolver;
 
 	private JTable tablaRecetas;
 	private DefaultTableModel modeloTabla;
@@ -205,11 +206,15 @@ public class VentanaQueCocinar extends JFrame {
 
 		JPanel panelInferior = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 8));
 		panelInferior.setBackground(ROJO);
-
+		
 		btnVer = new JButton("Ver");
+		btnVolver = new JButton("Volver");
+		estilizarBoton(btnVolver);
 		estilizarBoton(btnVer);
 
 		btnVer.addActionListener(e -> verRecetaSeleccionada());
+		btnVolver.addActionListener(e->dispose());
+		panelInferior.add(btnVolver);
 		panelInferior.add(btnVer);
 		add(panelInferior, BorderLayout.SOUTH);
 	}
