@@ -1,3 +1,6 @@
 /bin/
 /nbproject/private/
 /build/
+datos.dat
+datos.dat.bak
+datos.dat.tmp

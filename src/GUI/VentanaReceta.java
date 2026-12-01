@@ -1,6 +1,6 @@
 package GUI;
 
-import Control.ControlRecetas;
+import Control.Control;
 import Logica.Dificultad;
 import Logica.Etiqueta;
 import Logica.Ingrediente;
@@ -8,10 +8,10 @@ import Logica.Linea;
 import Logica.Receta;
 import Logica.Utensilio;
 import java.awt.BorderLayout;
-import java.awt.ComponentOrientation;
-// [NUEVO] Importaciones para ventana modal, control de cambios y cierre seguro
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Image;
 import java.awt.Window;
@@ -31,15 +31,22 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.RowFilter;
+import javax.swing.border.TitledBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.event.TableModelEvent;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableRowSorter;
 
-// [NUEVO] Se cambia de JFrame a JDialog para que sea ventana única/modal sobre la ventana anterior
+//Ventana modal para ver, agregar y editar una receta
 public class VentanaReceta extends JDialog {
 
 	private static final long serialVersionUID = 1L;
+
+	private static final Color ROJO = new Color(218, 41, 28);
+	private static final Color AMARILLO = new Color(255, 199, 44);
+	private static final Color OSCURO = new Color(39, 37, 31);
 
 	private PanelFotos panelFotos;
 	private PanelEtiquetas panelEtiquetas;
@@ -52,41 +59,40 @@ public class VentanaReceta extends JDialog {
 	private JTable tablaIngredientes;
 	private DefaultTableModel modeloIngredientes;
 
-	private JTable tablautensilios;
+	private JTable tablaUtensilios;
 	private DefaultTableModel modeloUtensilios;
+	private TableRowSorter<DefaultTableModel> filtroIngredientes; //para ocultar los no marcados en modo Ver
+	private TableRowSorter<DefaultTableModel> filtroUtensilios; //para ocultar los no marcados en modo Ver
 
 	private JTextArea txtProcedimiento;
 
 	private JButton btnEditar;
 	private JButton btnGuardar;
 	private JButton btnCancelar;
-	private JButton btnVolver;
 	private JButton btnAgregarIngrediente;
 	private JButton btnAgregarUtensilio;
 
-	private ControlRecetas control;
+	private Control control;
 	private Receta receta;
-	private Receta copiaTemporal;
 	private Modo modo;
-	private JButton btnAgregarFoto;
 	private List<Linea> lineas;
 
-	// [NUEVO] Variables para rastrear si hay cambios sin guardar en el borrador
+	//Variables para rastrear si hay cambios sin guardar en el borrador
 	private boolean cambiosMarcados;
 	private String estadoInicialSnapshot;
 
-	// [NUEVO] Constructor principal con ventana dueña (owner) para modalidad
-	public VentanaReceta(Window owner, ControlRecetas control, Receta receta, Modo modo) {
-		super(owner, "Receta", ModalityType.APPLICATION_MODAL);
+	//Constructor principal con ventana dueña (owner) para modalidad
+	public VentanaReceta(Window owner, Control control, Receta receta, Modo modo) {
+		super(owner, "Recetas del Tío Cannelón (RECETA)", ModalityType.APPLICATION_MODAL);
 		this.control = control;
 		this.receta = receta;
 		this.modo = modo;
 
 		lineas = new ArrayList<>();
 
-		setTitle("Receta");
-		setSize(1200, 800);
-		// [NUEVO] Bloquea el cierre directo con la X para validar cambios pendientes
+		setTitle("Recetas del Tío Cannelón (RECETA)");
+		setSize(1200, 680);
+		//bloquea el cierre directo con la X para validar cambios pendientes
 		setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
 		setLocationRelativeTo(owner);
 
@@ -99,14 +105,14 @@ public class VentanaReceta extends JDialog {
 		}
 		configurarModo();
 
-		// [NUEVO] Activa detección de cambios, punto limpio inicial y cierre seguro
+		//activa la detección de cambios, el punto limpio inicial y el cierre seguro
 		configurarListenersDeCambios();
 		marcarEstadoLimpio();
 		configurarCierreSeguro();
 	}
 
-	// [NUEVO] Constructor de respaldo por si alguna llamada aún no pasa owner
-	public VentanaReceta(ControlRecetas control, Receta receta, Modo modo) {
+	//Constructor de respaldo por si alguna llamada no pasa owner
+	public VentanaReceta(Control control, Receta receta, Modo modo) {
 		this((Window) null, control, receta, modo);
 	}
 
@@ -114,7 +120,7 @@ public class VentanaReceta extends JDialog {
 		JPanel panelPrincipal = new JPanel(new BorderLayout(10, 10));
 		panelPrincipal.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
-		// [NUEVO] Se instancia sin posicionReceta para no mutar ControlRecetas antes de Guardar
+		//se crea sin control para que las fotos queden en borrador hasta Guardar
 		panelFotos = new PanelFotos();
 
 		JPanel panelContenido = new JPanel(new GridLayout(1, 3, 10, 10));
@@ -122,7 +128,7 @@ public class VentanaReceta extends JDialog {
 		panelIzquierdo.setLayout(new BoxLayout(panelIzquierdo, BoxLayout.Y_AXIS));
 
 		JPanel panelInformacion = new JPanel(new GridLayout(4, 2, 5, 8));
-		panelInformacion.setBorder(BorderFactory.createTitledBorder("Información General"));
+		panelInformacion.setBorder(crearBordeTitulo("Información General"));
 
 		txtNombre = new JTextField();
 		txtTiempo = new JTextField();
@@ -132,18 +138,20 @@ public class VentanaReceta extends JDialog {
 
 		panelInformacion.add(new JLabel("*Nombre: "));
 		panelInformacion.add(txtNombre);
-		panelInformacion.add(new JLabel("Tiempo: "));
+		panelInformacion.add(new JLabel("Tiempo (horas): ")); //se indica la unidad porque se guarda en horas
 		panelInformacion.add(txtTiempo);
-		panelInformacion.add(new JLabel("*Dificultad*: "));
+		panelInformacion.add(new JLabel("*Dificultad: "));
 		panelInformacion.add(cmbDificultad);
 		panelInformacion.add(new JLabel("Porciones: "));
 		panelInformacion.add(txtPorciones);
 		panelIzquierdo.add(panelInformacion);
 
 		JPanel panelIngredientes = new JPanel(new BorderLayout(5, 5));
-		panelIngredientes.setBorder(BorderFactory.createTitledBorder("Ingredientes"));
+		panelIngredientes.setBorder(crearBordeTitulo("Ingredientes"));
 
 		modeloIngredientes = new DefaultTableModel(new Object[] {"Seleccionar", "Ingrediente", "Cantidad"}, 0) {
+			private static final long serialVersionUID = 1L;
+
 			@Override
 			public Class<?> getColumnClass(int columna) {
 				if (columna == 0) {
@@ -164,6 +172,13 @@ public class VentanaReceta extends JDialog {
 			}
 		};
 		tablaIngredientes = new JTable(modeloIngredientes);
+		//la celda de cantidad se confirma sola al perder el foco, sin necesidad de dar Enter
+		tablaIngredientes.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
+		filtroIngredientes = new TableRowSorter<>(modeloIngredientes); //permite ocultar filas sin borrarlas
+		for (int i = 0; i < modeloIngredientes.getColumnCount(); i++) {
+			filtroIngredientes.setSortable(i, false); //para que no se reordene al hacer clic en el encabezado
+		}
+		tablaIngredientes.setRowSorter(filtroIngredientes);
 		modeloIngredientes.addTableModelListener(e -> {
 			if (e.getType() == TableModelEvent.UPDATE && e.getColumn() == 0) {
 				int fila = e.getFirstRow();
@@ -184,40 +199,49 @@ public class VentanaReceta extends JDialog {
 		botonesIngredientes.add(btnAgregarIngrediente);
 		panelIngredientes.add(botonesIngredientes, BorderLayout.SOUTH);
 		btnAgregarIngrediente.addActionListener(e -> {
+			List<Ingrediente> antes = new ArrayList<>(control.verListaIngredientes()); //se guarda cuáles había para encontrar el nuevo
 			VentanaNuevoIngrediente ventana = new VentanaNuevoIngrediente(this, control);
 			ventana.setVisible(true);
-			cargarIngredientes();
-			// [NUEVO] Conserva selección previa si se recargó la lista al crear ingrediente
-			if (modo != Modo.AGREGAR && receta != null) {
-				reaplicarSeleccionIngredientesActual();
+			//solo se inserta la fila nueva en su lugar alfabético
+			//así no se pierden los ingredientes y cantidades que ya estaban marcados
+			for (Ingrediente ingrediente : control.verListaIngredientes()) {
+				if (!antes.contains(ingrediente)) {
+					modeloIngredientes.insertRow(control.verListaIngredientes().indexOf(ingrediente),
+							new Object[] {false, ingrediente.getNombre(), ""});
+					cambiosMarcados = true;
+				}
 			}
-			cambiosMarcados = true;
 		});
 
 		panelIzquierdo.add(panelIngredientes);
 
 		JPanel panelUtensilios = new JPanel(new BorderLayout(5, 5));
-		panelUtensilios.setBorder(BorderFactory.createTitledBorder("Utensilios"));
+		panelUtensilios.setBorder(crearBordeTitulo("Utensilios"));
+		//columna 0: casilla de selección, columna 1: nombre (igual que en la tabla de ingredientes)
 		modeloUtensilios = new DefaultTableModel(
-				new Object[] {"Utensilio", "Seleccionar"}, 0
+				new Object[] {"Seleccionar", "Utensilio"}, 0
 		) {
+			private static final long serialVersionUID = 1L;
+
 			@Override
 			public Class<?> getColumnClass(int columna) {
-				return columna == 1 ? Boolean.class : String.class;
+				return columna == 0 ? Boolean.class : String.class;
 			}
 
 			@Override
 			public boolean isCellEditable(int fila, int columna) {
-				return columna == 1;
+				return columna == 0;
 			}
 		};
-		tablautensilios = new JTable(modeloUtensilios);
-		JScrollPane scrollUtensilios = new JScrollPane(tablautensilios);
-		tablautensilios.setRowHeight(22);
+		tablaUtensilios = new JTable(modeloUtensilios);
+		filtroUtensilios = new TableRowSorter<>(modeloUtensilios); //permite ocultar filas sin borrarlas
+		for (int i = 0; i < modeloUtensilios.getColumnCount(); i++) {
+			filtroUtensilios.setSortable(i, false); //para que no se reordene al hacer clic en el encabezado
+		}
+		tablaUtensilios.setRowSorter(filtroUtensilios);
+		tablaUtensilios.setRowHeight(22);
+		JScrollPane scrollUtensilios = new JScrollPane(tablaUtensilios);
 		scrollUtensilios.setPreferredSize(new Dimension(450, 130));
-		tablautensilios.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-
-		tablautensilios.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
 
 		panelUtensilios.add(scrollUtensilios, BorderLayout.CENTER);
 		JPanel botonesUtensilios = new JPanel();
@@ -226,18 +250,16 @@ public class VentanaReceta extends JDialog {
 		panelUtensilios.add(botonesUtensilios, BorderLayout.SOUTH);
 
 		btnAgregarUtensilio.addActionListener(e -> {
-			int cantidadAntes = control.verListaUtensilios().size();
-			VentantaNuevoUtensilio ventana = new VentantaNuevoUtensilio(this, control);
+			List<Utensilio> antes = new ArrayList<>(control.verListaUtensilios()); //se guarda cuáles había para encontrar el nuevo
+			VentanaNuevoUtensilio ventana = new VentanaNuevoUtensilio(this, control);
 			ventana.setVisible(true);
-			int cantidadDespues = control.verListaUtensilios().size();
-
-			if (cantidadDespues > cantidadAntes) {
-				List<Utensilio> utensilios = control.verListaUtensilios();
-				Utensilio nuevo = utensilios.get(utensilios.size() - 1);
-				modeloUtensilios.addRow(new Object[] {
-						nuevo.getNombre(), false
-				});
-				cambiosMarcados = true; // [NUEVO]
+			//el nuevo ya no es el último porque la lista está ordenada, se busca y se inserta en su lugar
+			for (Utensilio utensilio : control.verListaUtensilios()) {
+				if (!antes.contains(utensilio)) {
+					modeloUtensilios.insertRow(control.verListaUtensilios().indexOf(utensilio),
+							new Object[] {false, utensilio.getNombre()});
+					cambiosMarcados = true;
+				}
 			}
 		});
 		panelIzquierdo.add(panelUtensilios);
@@ -245,13 +267,13 @@ public class VentanaReceta extends JDialog {
 		JPanel panelCentral = new JPanel();
 		panelCentral.setLayout(new BoxLayout(panelCentral, BoxLayout.Y_AXIS));
 
-		// [NUEVO] Se instancia sin control directo para que las etiquetas queden en borrador hasta Guardar
+		//se crea sin control para que las etiquetas queden en borrador hasta Guardar
 		panelEtiquetas = new PanelEtiquetas();
 		panelEtiquetas.setPreferredSize(new Dimension(350, 120));
 		panelCentral.add(panelEtiquetas);
 
 		JPanel panelProcedimiento = new JPanel(new BorderLayout());
-		panelProcedimiento.setBorder(BorderFactory.createTitledBorder("Procedimiento"));
+		panelProcedimiento.setBorder(crearBordeTitulo("Procedimiento"));
 		txtProcedimiento = new JTextArea();
 		txtProcedimiento.setLineWrap(true);
 		txtProcedimiento.setWrapStyleWord(true);
@@ -269,34 +291,51 @@ public class VentanaReceta extends JDialog {
 
 		panelPrincipal.add(panelContenido, BorderLayout.CENTER);
 
-		JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+		JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 15, 12));
+		panelBotones.setBackground(ROJO);
 		btnEditar = new JButton("Editar");
 		btnGuardar = new JButton("Guardar");
 		btnCancelar = new JButton("Cancelar");
-		btnVolver = new JButton("Volver");
+		estilizarBoton(btnEditar);
+		estilizarBoton(btnGuardar);
+		estilizarBoton(btnCancelar);
 		panelBotones.add(btnEditar);
 		panelBotones.add(btnGuardar);
 		panelBotones.add(btnCancelar);
-		panelBotones.add(btnVolver);
-		panelPrincipal.add(panelBotones, BorderLayout.SOUTH);
 
 		btnEditar.addActionListener(e -> {
 			modo = Modo.EDITAR;
 			configurarModo();
-			marcarEstadoLimpio(); // [NUEVO] Toma el estado actual como base al entrar a EDITAR
+			marcarEstadoLimpio(); //toma el estado actual como base al entrar a EDITAR
 		});
 		btnGuardar.addActionListener(e -> guardarReceta());
 
-		// [NUEVO] Cancelar ahora valida/descarta el borrador en vez de hacer dispose() directo
-		btnCancelar.addActionListener(e -> cancelarEdicion());
+		//Cancelar hace lo mismo que la X de la ventana
+		btnCancelar.addActionListener(e -> intentarSalir());
 
-		// [NUEVO] Volver valida si hay cambios pendientes antes de salir
-		btnVolver.addActionListener(e -> salirDesdeVista());
-
-		add(panelPrincipal);
+		add(panelPrincipal, BorderLayout.CENTER);
+		add(panelBotones, BorderLayout.SOUTH);
 	}
 
-	// [NUEVO] Bloqueo de salida al pulsar la X si hay cambios sin guardar
+	private TitledBorder crearBordeTitulo(String titulo) {
+		TitledBorder borde = BorderFactory.createTitledBorder(titulo);
+		borde.setTitleColor(ROJO);
+		borde.setTitleFont(new Font("Arial", Font.BOLD, 14));
+		return borde;
+	}
+
+	private void estilizarBoton(JButton boton) {
+		boton.setFont(new Font("Arial", Font.BOLD, 16));
+		boton.setPreferredSize(new Dimension(120, 38));
+		boton.setBackground(AMARILLO);
+		boton.setForeground(OSCURO);
+		boton.setOpaque(true);
+		boton.setContentAreaFilled(true);
+		boton.setBorderPainted(false);
+		boton.setFocusPainted(false);
+	}
+
+	//Bloqueo de salida al pulsar la X si hay cambios sin guardar
 	private void configurarCierreSeguro() {
 		addWindowListener(new WindowAdapter() {
 			@Override
@@ -306,41 +345,7 @@ public class VentanaReceta extends JDialog {
 		});
 	}
 
-	// [NUEVO] Manejo del botón Volver
-	private void salirDesdeVista() {
-		if (modo == Modo.VER || !hayCambiosPendientes()) {
-			dispose();
-		} else {
-			intentarSalir();
-		}
-	}
-
-	// [NUEVO] Manejo explícito del botón Cancelar para descartar borrador
-	private void cancelarEdicion() {
-		if (!hayCambiosPendientes()) {
-			if (modo == Modo.EDITAR && receta != null) {
-				volverAModoLectura();
-			} else {
-				dispose();
-			}
-			return;
-		}
-
-		boolean descartar = Mensajes.confirmar(
-				this,
-				"Tienes cambios sin guardar. ¿Deseas descartar el borrador y cancelar?"
-		);
-		if (descartar) {
-			if (modo == Modo.EDITAR && receta != null) {
-				restaurarDatosOriginales();
-				volverAModoLectura();
-			} else {
-				dispose();
-			}
-		}
-	}
-
-	// [NUEVO] Verifica cambios antes de permitir cerrar la ventana
+	//Verifica cambios antes de permitir cerrar la ventana
 	private void intentarSalir() {
 		if (modo == Modo.VER || !hayCambiosPendientes()) {
 			dispose();
@@ -350,7 +355,6 @@ public class VentanaReceta extends JDialog {
 		boolean salirDescartando = Mensajes.confirmar(
 				this,
 				"Estás editando y tienes cambios sin guardar.\n"
-				+ "Usa el botón 'Guardar' para conservarlos o 'Cancelar' para descartarlos.\n"
 				+ "¿Deseas descartar los cambios y salir de todos modos?"
 		);
 		if (salirDescartando) {
@@ -361,14 +365,7 @@ public class VentanaReceta extends JDialog {
 		}
 	}
 
-	// [NUEVO] Regresa a modo VER limpiando el estado de edición
-	private void volverAModoLectura() {
-		modo = Modo.VER;
-		configurarModo();
-		marcarEstadoLimpio();
-	}
-
-	// [NUEVO] Restaura campos, tablas, etiquetas y fotos al estado original de la receta
+	//Restaura campos, tablas, etiquetas y fotos al estado original de la receta
 	private void restaurarDatosOriginales() {
 		cargarIngredientes();
 		cargarUtensilios();
@@ -378,24 +375,7 @@ public class VentanaReceta extends JDialog {
 		}
 	}
 
-	// [NUEVO] Reaplica ingredientes marcados tras recargar la tabla de ingredientes
-	private void reaplicarSeleccionIngredientesActual() {
-		if (receta == null || receta.getLineas() == null) {
-			return;
-		}
-		for (Linea linea : receta.getLineas()) {
-			for (int i = 0; i < modeloIngredientes.getRowCount(); i++) {
-				String nombreIngrediente = modeloIngredientes.getValueAt(i, 1).toString();
-				if (nombreIngrediente.equalsIgnoreCase(linea.getIngrediente().getNombre())) {
-					modeloIngredientes.setValueAt(true, i, 0);
-					modeloIngredientes.setValueAt(linea.getCantidad(), i, 2);
-					break;
-				}
-			}
-		}
-	}
-
-	// [NUEVO] Escucha modificaciones en campos de texto, combo y tablas
+	//Escucha modificaciones en campos de texto, combo y tablas
 	private void configurarListenersDeCambios() {
 		DocumentListener docListener = new DocumentListener() {
 			@Override
@@ -423,21 +403,21 @@ public class VentanaReceta extends JDialog {
 		modeloUtensilios.addTableModelListener(e -> cambiosMarcados = true);
 	}
 
-	// [NUEVO] Marca el estado actual como sin cambios pendientes
+	//Marca el estado actual como sin cambios pendientes
 	private void marcarEstadoLimpio() {
 		this.cambiosMarcados = false;
 		this.estadoInicialSnapshot = construirSnapshotEstado();
 	}
 
-	// [NUEVO] Determina si el usuario modificó algo respecto al estado limpio
+	//Determina si el usuario modificó algo respecto al estado limpio
 	private boolean hayCambiosPendientes() {
 		if (modo == Modo.VER) {
 			return false;
 		}
-		return cambiosMarcados || !Objects.equals(estadoInicialSnapshot, construirSnapshotEstado());
+		return !Objects.equals(estadoInicialSnapshot, construirSnapshotEstado());
 	}
 
-	// [NUEVO] Construye una representación del estado actual para detectar cambios
+	//Construye una representación del estado actual para detectar cambios
 	private String construirSnapshotEstado() {
 		StringBuilder sb = new StringBuilder();
 		sb.append("nombre=").append(txtNombre.getText()).append("|");
@@ -445,7 +425,11 @@ public class VentanaReceta extends JDialog {
 		sb.append("porciones=").append(txtPorciones.getText()).append("|");
 		sb.append("dificultad=").append(cmbDificultad.getSelectedItem()).append("|");
 		sb.append("proc=").append(txtProcedimiento.getText()).append("|");
-		sb.append("fotos=").append(panelFotos.getFotos().size()).append("|");
+		sb.append("fotos=");
+		for (Image foto : panelFotos.getFotos()) {
+			sb.append(System.identityHashCode(foto)).append(",");
+		}
+		sb.append("|");
 		sb.append("tags=");
 		for (Etiqueta et : panelEtiquetas.getEtiquetas()) {
 			sb.append(et.getTag()).append(",");
@@ -457,7 +441,7 @@ public class VentanaReceta extends JDialog {
 		}
 		sb.append("|ut=");
 		for (int i = 0; i < modeloUtensilios.getRowCount(); i++) {
-			sb.append(modeloUtensilios.getValueAt(i, 1)).append(";");
+			sb.append(modeloUtensilios.getValueAt(i, 0)).append(";");
 		}
 		return sb.toString();
 	}
@@ -477,7 +461,7 @@ public class VentanaReceta extends JDialog {
 		List<Utensilio> utensilios = control.verListaUtensilios();
 		for (Utensilio utensilio : utensilios) {
 			modeloUtensilios.addRow(new Object[] {
-					utensilio.getNombre(), false
+					false, utensilio.getNombre()
 			});
 		}
 	}
@@ -522,23 +506,43 @@ public class VentanaReceta extends JDialog {
 		if (dificultad == null) {
 			errores.add("Debe seleccionar un nivel de dificultad.");
 		}
+		Double tiempo = null; //se valida aquí para dar un mensaje claro en vez del error de Java
+		String textoTiempo = txtTiempo.getText().trim().replace(",", "."); //acepta coma o punto decimal
+		if (!textoTiempo.isEmpty()) {
+			try {
+				tiempo = Double.valueOf(textoTiempo);
+		        if (tiempo.isNaN() || tiempo.isInfinite() || tiempo <= 0) {
+					errores.add("El tiempo debe ser mayor que 0.");
+				}
+			} catch (NumberFormatException e) {
+				errores.add("El tiempo debe ser un número en horas (ejemplo: 1.5).");
+			}
+		}
+		Integer porciones = null; //igual que el tiempo, puede quedar en blanco
+		String textoPorciones = txtPorciones.getText().trim();
+		if (!textoPorciones.isEmpty()) {
+			try {
+				porciones = Integer.valueOf(textoPorciones);
+				if (porciones <= 0) {
+					errores.add("Las porciones deben ser mayores que 0.");
+				}
+			} catch (NumberFormatException e) {
+				errores.add("Las porciones deben ser un número entero.");
+			}
+		}
 		obtenerListasSeleccionadas(errores);
 
 		if (!errores.isEmpty()) {
-			// [NUEVO] Usa Mensajes.error en lugar de JOptionPane directo
 			Mensajes.error(this, String.join("\n", errores));
 			return;
 		}
 		try {
-			Double tiempo = txtTiempo.getText().trim().isEmpty()
-					? null : Double.valueOf(txtTiempo.getText().trim());
-			Integer porciones = txtPorciones.getText().trim().isEmpty()
-					? null : Integer.valueOf(txtPorciones.getText().trim());
+
 			List<Utensilio> utensilios = new ArrayList<>();
 			for (int i = 0; i < modeloUtensilios.getRowCount(); i++) {
-				boolean seleccionado = Boolean.TRUE.equals(modeloUtensilios.getValueAt(i, 1));
+				boolean seleccionado = Boolean.TRUE.equals(modeloUtensilios.getValueAt(i, 0));
 				if (seleccionado) {
-					String nombreUtensilio = modeloUtensilios.getValueAt(i, 0).toString();
+					String nombreUtensilio = modeloUtensilios.getValueAt(i, 1).toString();
 					for (Utensilio utensilio : control.verListaUtensilios()) {
 						if (utensilio.getNombre().equalsIgnoreCase(nombreUtensilio)) {
 							utensilios.add(utensilio);
@@ -548,14 +552,6 @@ public class VentanaReceta extends JDialog {
 				}
 			}
 			List<Etiqueta> etiquetas = panelEtiquetas.getEtiquetas();
-
-			// [NUEVO] Registra las etiquetas del borrador en ControlRecetas al momento de Guardar
-			for (Etiqueta etiqueta : etiquetas) {
-				if (etiqueta != null && etiqueta.getTag() != null) {
-					control.addEtiqueta(etiqueta.getTag());
-				}
-			}
-
 			List<Image> fotos = panelFotos.getFotos();
 
 			if (modo == Modo.AGREGAR) {
@@ -566,7 +562,7 @@ public class VentanaReceta extends JDialog {
 				int posicion = control.verListaRecetas().indexOf(receta);
 
 				if (posicion == -1) {
-					Mensajes.error(this, "No se encontró la receta."); // [NUEVO]
+					Mensajes.error(this, "No se encontró la receta.");
 					return;
 				}
 
@@ -574,12 +570,20 @@ public class VentanaReceta extends JDialog {
 						procedimiento, fotos, dificultad, utensilios, etiquetas, lineas);
 			}
 
-			marcarEstadoLimpio(); // [NUEVO]
-			Mensajes.info(this, "Receta guardada correctamente"); // [NUEVO]
+			
+			for (Etiqueta etiqueta : etiquetas) {
+				if (etiqueta != null && etiqueta.getTag() != null) {
+					control.addEtiqueta(etiqueta.getTag());
+				}
+			}
+
+			marcarEstadoLimpio();
+			control.guardar();
+			Mensajes.info(this, "Receta guardada correctamente");
 			dispose();
 
 		} catch (Exception e) {
-			Mensajes.error(this, e.getMessage()); // [NUEVO]
+			Mensajes.error(this, e.getMessage());
 		}
 	}
 
@@ -592,7 +596,7 @@ public class VentanaReceta extends JDialog {
 		cmbDificultad.setEnabled(editar);
 
 		tablaIngredientes.setEnabled(editar);
-		tablautensilios.setEnabled(editar);
+		tablaUtensilios.setEnabled(editar);
 		panelEtiquetas.setEditable(editar);
 		txtProcedimiento.setEditable(editar);
 
@@ -602,9 +606,17 @@ public class VentanaReceta extends JDialog {
 		btnAgregarUtensilio.setEnabled(editar);
 
 		btnEditar.setVisible(modo == Modo.VER);
-		btnVolver.setVisible(modo == Modo.VER);
 		btnGuardar.setVisible(editar);
 		btnCancelar.setVisible(editar);
+
+		//en modo Ver solo se muestran los marcados, al editar se muestran todos para poder elegir
+		if (editar) {
+			filtroIngredientes.setRowFilter(null);
+			filtroUtensilios.setRowFilter(null);
+		} else {
+			filtroIngredientes.setRowFilter(RowFilter.regexFilter("^true$", 0));
+			filtroUtensilios.setRowFilter(RowFilter.regexFilter("^true$", 0));
+		}
 	}
 
 	private void cargarDatosReceta() {
@@ -619,7 +631,7 @@ public class VentanaReceta extends JDialog {
 				: "");
 		cmbDificultad.setSelectedItem(receta.getDificultad());
 		txtProcedimiento.setText(receta.getProcedimiento());
-		for (Linea linea : receta.getLineas()) {
+		for (Linea linea : receta.getIngredientes()) {
 			for (int i = 0; i < modeloIngredientes.getRowCount(); i++) {
 				String nombreIngrediente = modeloIngredientes.getValueAt(i, 1).toString();
 				if (nombreIngrediente.equalsIgnoreCase(linea.getIngrediente().getNombre())) {
@@ -633,9 +645,9 @@ public class VentanaReceta extends JDialog {
 
 		for (Utensilio utensilio : receta.getUtensilios()) {
 			for (int i = 0; i < modeloUtensilios.getRowCount(); i++) {
-				String nombre = modeloUtensilios.getValueAt(i, 0).toString();
+				String nombre = modeloUtensilios.getValueAt(i, 1).toString();
 				if (nombre.equalsIgnoreCase(utensilio.getNombre())) {
-					modeloUtensilios.setValueAt(true, i, 1);
+					modeloUtensilios.setValueAt(true, i, 0);
 					break;
 				}
 			}

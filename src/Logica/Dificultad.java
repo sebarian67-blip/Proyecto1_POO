@@ -2,7 +2,7 @@ package Logica;
 
 public enum Dificultad {
 	FACIL,
-	INTERMEDIO,
+	MEDIO,
 	DIFICIL,
 	EXPERTO,
 	LEGENDARIO;
@@ -10,17 +10,17 @@ public enum Dificultad {
 	public String toString() {
 		switch (this) {
 			case FACIL:
-				return "Facil";
-			case INTERMEDIO:
-				return "Intermedio";
+				return "Fácil"; 
+			case MEDIO:
+				return "Medio";
 			case DIFICIL:
-				return "Dificil";
+				return "Difícil"; 
 			case EXPERTO:
 				return "Experto";
 			case LEGENDARIO:
 				return "Legendario";
 			default:
-				return "Dificultad no puesta";
+				return "Dificultad no Designada";
 		}
 	}
 }

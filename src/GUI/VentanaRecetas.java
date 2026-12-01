@@ -1,6 +1,6 @@
 package GUI;
 
-import Control.ControlRecetas;
+import Control.Control;
 import Excepciones.RecetaNoExisteException;
 import Logica.Receta;
 import java.awt.BorderLayout;
@@ -18,6 +18,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -37,7 +38,7 @@ public class VentanaRecetas extends JFrame {
 	private static final Color AMARILLO_APAGADO = new Color(255, 236, 179);
 	private static final Color GRIS_TEXTO = new Color(140, 140, 140);
 
-	private ControlRecetas control;
+	private Control control;
 
 	private JButton btnAgregar;
 	private JButton btnEliminar;
@@ -49,14 +50,14 @@ public class VentanaRecetas extends JFrame {
 	private JCheckBox chkTodas; // la cajita del encabezado que marca o desmarca todas
 
 	public VentanaRecetas() {
-		control = ControlRecetas.getInstance();
+		control = Control.getInstance();
 		configurarVentana();
 		inicializarComponentes();
 		cargarTabla();
 	}
 
 	private void configurarVentana() {
-		setTitle("Recetta777 (RECETAS)");
+		setTitle("Recetas del Tío Cannelón (RECETAS)");
 		setSize(640, 460);
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE); // solo cierra esta ventana, no la aplicación
@@ -65,7 +66,10 @@ public class VentanaRecetas extends JFrame {
 
 	// Primero se crean los botones y después la tabla, porque la tabla los actualiza
 	private void inicializarComponentes() {
-		add(crearPanelBotones(), BorderLayout.NORTH);
+		JPanel norte = new JPanel(new BorderLayout());
+		norte.add(crearTitulo(), BorderLayout.NORTH);
+		norte.add(crearPanelBotones(), BorderLayout.CENTER);
+		add(norte, BorderLayout.NORTH);
 		add(crearPanelTabla(), BorderLayout.CENTER);
 		add(crearPanelInferior(), BorderLayout.SOUTH);
 	}
@@ -88,6 +92,24 @@ public class VentanaRecetas extends JFrame {
 		panel.add(btnEliminar);
 		panel.add(btnEditar);
 		panel.add(btnVer);
+		return panel;
+	}
+	// Barra inferior con el botón para volver al menú y el aviso de que todo se guarda solo
+	private JPanel crearPanelInferior() {
+		JPanel panel = new JPanel(new BorderLayout());
+		panel.setBackground(ROJO);
+		panel.setBorder(BorderFactory.createEmptyBorder(10, 20, 10, 15));
+
+		JLabel aviso = new JLabel("Los cambios se guardan automáticamente");
+		aviso.setFont(new Font("Arial", Font.ITALIC, 14));
+		aviso.setForeground(BLANCO);
+
+		JButton btnVolver = crearBoton("Volver al menú");
+		btnVolver.setPreferredSize(new Dimension(170, 38));
+		btnVolver.addActionListener(e -> dispose());
+
+		panel.add(aviso, BorderLayout.WEST);
+		panel.add(btnVolver, BorderLayout.EAST);
 		return panel;
 	}
 
@@ -258,16 +280,15 @@ public class VentanaRecetas extends JFrame {
 		boton.setForeground(disponible ? OSCURO : GRIS_TEXTO);
 	}
 
-	//barra de abajo con el botón para cerrar esta ventana y volver al menú
-	private JPanel crearPanelInferior() {
-		JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 15, 12));
-		panel.setBackground(ROJO);
-
-		JButton btnVolver = crearBoton("Volver");
-		btnVolver.addActionListener(e -> dispose());
-
-		panel.add(btnVolver);
-		return panel;
+	// Título que va arriba de la barra de botones, igual que en alacena y utensilios
+	private JLabel crearTitulo() {
+		JLabel titulo = new JLabel("Administrador de tus Recetas", SwingConstants.CENTER);
+		titulo.setFont(new Font("Arial", Font.BOLD, 20));
+		titulo.setBorder(BorderFactory.createEmptyBorder(10, 10, 5, 10));
+		titulo.setOpaque(true);
+		titulo.setBackground(ROJO);
+		titulo.setForeground(BLANCO);
+		return titulo;
 	}
 
 	// Devuelve la posición de la única receta marcada, o -1 (y avisa) si no hay exactamente una
@@ -312,6 +333,7 @@ public class VentanaRecetas extends JFrame {
 			} catch (RecetaNoExisteException ex) {
 				Mensajes.error(this, ex.getMessage());
 			}
+			control.guardar();
 			cargarTabla();
 		}
 	}
@@ -341,6 +363,7 @@ public class VentanaRecetas extends JFrame {
 				VentanaReceta ventana = new VentanaReceta(
 						this, control, receta, VentanaReceta.Modo.VER);
 				ventana.setVisible(true);
+				cargarTabla();
 			} catch (RecetaNoExisteException e) {
 				Mensajes.error(this, e.getMessage());
 			}

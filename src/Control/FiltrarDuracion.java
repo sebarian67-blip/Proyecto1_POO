@@ -32,7 +32,7 @@ public class FiltrarDuracion implements Filtrar {
 		if (recetas != null) {
 			for (Receta receta : recetas) {
 				if (receta != null && receta.getTiempo() != null) {
-					double tiempoMin = receta.getTiempo();
+					double tiempoMin = receta.getTiempo() * 60; //el tiempo se guarda en horas, se pasa a minutos para comparar
 					boolean cumpleRango = false;
 
 					if (duracion == 1) {
