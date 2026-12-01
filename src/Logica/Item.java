@@ -1,8 +1,12 @@
 package Logica;
 
-public abstract class Item {
+import java.io.Serializable;
+
+public abstract class Item implements Serializable { //para poder guardarlo en datos.dat
+	private static final long serialVersionUID = 1L; //identificador de la clase al guardar y cargar
 	protected String nombre;
 	protected Boolean disponible;
+	
 	public Item(String nombre) {
 		this.nombre = nombre;
 		this.disponible = true;

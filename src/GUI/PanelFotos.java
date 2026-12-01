@@ -1,12 +1,15 @@
 package GUI;
 
-import Control.ControlRecetas;
+import Control.Control;
 import Excepciones.FotoNoExisteException;
 import Excepciones.RecetaNoExisteException;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 
 import java.awt.Font;
 import java.awt.Image;
@@ -32,6 +35,7 @@ public class PanelFotos extends JPanel {
 
 	private static final int ANCHO_MINIATURA = 250;
 	private static final int ALTO_MINIATURA = 200;
+	private static final int LADO_MAXIMO = 800;
 
 
 	private static final Color ROJO = new Color(218, 41, 28);
@@ -46,7 +50,7 @@ public class PanelFotos extends JPanel {
 	private JButton btnAgregar;
 	private JButton btnEliminar;
 
-	private ControlRecetas control;
+	private Control control;
 	private int posicionReceta;
 	private List<Image> fotosActuales;
 	private int indiceSeleccionado;
@@ -60,7 +64,7 @@ public class PanelFotos extends JPanel {
 		inicializarComponentes();
 	}
 
-	public PanelFotos(ControlRecetas control) {
+	public PanelFotos(Control control) {
 		this.control = control;
 		this.posicionReceta = -1;
 		this.fotosActuales = new ArrayList<>();
@@ -91,8 +95,8 @@ public class PanelFotos extends JPanel {
 
 		JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.CENTER, 5, 0));
 		panelBotones.setBackground(BLANCO);
-		btnEliminar = new JButton("-");
-		btnAgregar = new JButton("+");
+		btnEliminar = new JButton("Eliminar foto");
+		btnAgregar = new JButton("Agregar foto");
 		estilizarBoton(btnEliminar);
 		estilizarBoton(btnAgregar);
 		btnAgregar.addActionListener(e -> agregarFoto());
@@ -121,7 +125,7 @@ public class PanelFotos extends JPanel {
 		boton.setForeground(disponible ? OSCURO : GRIS_TEXTO);
 	}
 
-	public void setControl(ControlRecetas control) {
+	public void setControl(Control control) {
 		this.control = control;
 	}
 
@@ -173,6 +177,8 @@ public class PanelFotos extends JPanel {
 					Image imagenCargada = iconoOriginal.getImage();
 
 					if (imagenCargada != null && imagenCargada.getWidth(null) > 0) {
+						
+						imagenCargada = reducirImagen(imagenCargada); //esto va a evitar que sea muy grande, DIOS MÍO QUE SE ACABE EL SEMESTRE YA TENGO SUEÑOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO
 						fotosActuales.add(imagenCargada);
 						indiceSeleccionado = fotosActuales.size() - 1;
 
@@ -194,11 +200,33 @@ public class PanelFotos extends JPanel {
 			}
 		}
 	}
+	//reduce la foto si es muy grande, para que datos.dat no crezca de más
+	private Image reducirImagen(Image original) {
+		int ancho = original.getWidth(null);
+		int alto = original.getHeight(null);
+		int ladoMayor = Math.max(ancho, alto);
+		if (ladoMayor <= LADO_MAXIMO) {
+			return original;
+		}
+		double escala = (double) LADO_MAXIMO / ladoMayor;
+		int nuevoAncho = Math.max(1, (int) Math.round(ancho * escala));
+		int nuevoAlto = Math.max(1, (int) Math.round(alto * escala));
+
+		BufferedImage reducida = new BufferedImage(nuevoAncho, nuevoAlto, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = reducida.createGraphics();
+		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+		g.drawImage(original, 0, 0, nuevoAncho, nuevoAlto, null);
+		g.dispose();
+		return reducida;
+	}
 
 	private void eliminarFotoSeleccionada() {
 		boolean continuar = editable;
 		if (continuar) {
 			if (indiceSeleccionado >= 0 && indiceSeleccionado < fotosActuales.size()) {
+				if (!Mensajes.confirmar(this, "¿Borrar esta foto?")) { //el caso de uso pide confirmar antes de borrar
+					return;
+				}
 				int indiceBorrar = indiceSeleccionado;
 				fotosActuales.remove(indiceBorrar);
 
@@ -243,8 +271,19 @@ public class PanelFotos extends JPanel {
 			for (int i = 0; i < fotosActuales.size(); i++) {
 				final int indiceActual = i;
 				Image foto = fotosActuales.get(i);
+				int anchoOriginal = foto.getWidth(null);
+				int altoOriginal = foto.getHeight(null);
+				int anchoMiniatura = ANCHO_MINIATURA;
+				int altoMiniatura = ALTO_MINIATURA;
+				if (anchoOriginal > 0 && altoOriginal > 0) {
+					//se escala por el lado que más limita, así la foto conserva su proporción
+					double escala = Math.min((double) ANCHO_MINIATURA / anchoOriginal,
+							(double) ALTO_MINIATURA / altoOriginal);
+					anchoMiniatura = Math.max(1, (int) Math.round(anchoOriginal * escala));
+					altoMiniatura = Math.max(1, (int) Math.round(altoOriginal * escala));
+				}
 				Image escalada = foto.getScaledInstance(
-						ANCHO_MINIATURA, ALTO_MINIATURA, Image.SCALE_SMOOTH);
+						anchoMiniatura, altoMiniatura, Image.SCALE_SMOOTH);
 
 				JLabel lblFoto = new JLabel(new ImageIcon(escalada));
 				lblFoto.setAlignmentX(CENTER_ALIGNMENT);

@@ -1,6 +1,6 @@
 package GUI;
 
-import Control.ControlRecetas;
+import Control.Control;
 import Control.FiltrarDificultad;
 import Control.FiltrarDuracion;
 import Control.FiltrarEtiqueta;
@@ -9,9 +9,12 @@ import Logica.Etiqueta;
 import Logica.Receta;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.BorderFactory;
@@ -25,6 +28,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.border.TitledBorder;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableCellRenderer;
 
 public class VentanaQueCocinar extends JFrame {
 
@@ -42,7 +46,7 @@ public class VentanaQueCocinar extends JFrame {
 	private static final Color OSCURO = new Color(39, 37, 31);
 	private static final Color BLANCO = Color.WHITE;
 
-	private ControlRecetas control;
+	private Control control;
 
 	private JCheckBox chkDuracion;
 	private JComboBox<String> cmbDuracion;
@@ -61,7 +65,7 @@ public class VentanaQueCocinar extends JFrame {
 	private DefaultTableModel modeloTabla;
 	private List<Receta> recetasMostradas;
 
-	public VentanaQueCocinar(ControlRecetas control) {
+	public VentanaQueCocinar(Control control) {
 		this.control = control;
 		this.recetasMostradas = new ArrayList<>();
 		configurarVentana();
@@ -71,7 +75,7 @@ public class VentanaQueCocinar extends JFrame {
 	}
 
 	private void configurarVentana() {
-		setTitle("¿Qué cocinar?");
+		setTitle("Recetas del Tío Cannelón (¿QUÉ COCINAR?)");
 		setSize(640, 460);
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
@@ -137,36 +141,67 @@ public class VentanaQueCocinar extends JFrame {
 		panelSuperior.add(panelAccionesFiltro, BorderLayout.SOUTH);
 		add(panelSuperior, BorderLayout.NORTH);
 
-		modeloTabla = new DefaultTableModel(new Object[]{"Receta", "En alacena"}, 0) {
-			// [NUEVO] Identificador de serialización para el modelo anónimo de tabla
+		// la primera columna es la casilla; solo puede haber una marcada a la vez
+		modeloTabla = new DefaultTableModel(new Object[]{"", "Receta", "En alacena"}, 0) {
 			private static final long serialVersionUID = 1L;
 
 			@Override
-			public boolean isCellEditable(int row, int column) {
+			public Class<?> getColumnClass(int columna) {
+				return columna == 0 ? Boolean.class : String.class;
+			}
+
+			@Override
+			public boolean isCellEditable(int fila, int columna) {
 				return false;
 			}
 		};
 
-		tablaRecetas = new JTable(modeloTabla);
-		tablaRecetas.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+		// la fila marcada se pinta de amarillo, las demás de blanco
+		tablaRecetas = new JTable(modeloTabla) {
+			private static final long serialVersionUID = 1L;
 
+			@Override
+			public Component prepareRenderer(TableCellRenderer renderer, int fila, int columna) {
+				Component celda = super.prepareRenderer(renderer, fila, columna);
+				boolean marcada = Boolean.TRUE.equals(getValueAt(fila, 0));
+				celda.setBackground(marcada ? AMARILLO : BLANCO);
+				celda.setForeground(OSCURO);
+				return celda;
+			}
+		};
+		tablaRecetas.setRowSelectionAllowed(false); // la selección la lleva la casilla
 		tablaRecetas.setRowHeight(26);
 		tablaRecetas.setFont(new Font("Arial", Font.PLAIN, 15));
-		tablaRecetas.setBackground(BLANCO);
-		tablaRecetas.setForeground(OSCURO);
-		tablaRecetas.setSelectionBackground(AMARILLO);
-		tablaRecetas.setSelectionForeground(OSCURO);
+		tablaRecetas.getColumnModel().getColumn(0).setMinWidth(40);
+		tablaRecetas.getColumnModel().getColumn(0).setMaxWidth(40);
+
 		tablaRecetas.getTableHeader().setFont(new Font("Arial", Font.BOLD, 15));
 		tablaRecetas.getTableHeader().setBackground(ROJO);
 		tablaRecetas.getTableHeader().setForeground(BLANCO);
 		tablaRecetas.getTableHeader().setOpaque(true);
+		tablaRecetas.getTableHeader().setReorderingAllowed(false);
+
+		// un click en cualquier parte de la fila la marca y desmarca las demás; si ya estaba marcada, se desmarca
+		tablaRecetas.addMouseListener(new MouseAdapter() {
+			@Override
+			public void mousePressed(MouseEvent e) {
+				int fila = tablaRecetas.rowAtPoint(e.getPoint());
+				if (fila >= 0) {
+					boolean yaMarcada = Boolean.TRUE.equals(modeloTabla.getValueAt(fila, 0));
+					marcarSoloUna(yaMarcada ? -1 : fila);
+				}
+			}
+		});
 
 		JScrollPane scrollTabla = new JScrollPane(tablaRecetas);
-		scrollTabla.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
-		scrollTabla.setBackground(BLANCO);
 		scrollTabla.getViewport().setBackground(BLANCO);
+		scrollTabla.setBorder(BorderFactory.createLineBorder(new Color(200, 200, 200)));
 
-		add(scrollTabla, BorderLayout.CENTER);
+		JPanel panelTabla = new JPanel(new BorderLayout());
+		panelTabla.setBackground(BLANCO);
+		panelTabla.setBorder(BorderFactory.createEmptyBorder(5, 15, 15, 15));
+		panelTabla.add(scrollTabla, BorderLayout.CENTER);
+		add(panelTabla, BorderLayout.CENTER);
 
 		JPanel panelInferior = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 8));
 		panelInferior.setBackground(ROJO);
@@ -294,17 +329,34 @@ public class VentanaQueCocinar extends JFrame {
 						? receta.getNombre().trim()
 						: "";
 				String estadoAlacena = control.formatearEstadoAlacena(receta);
-				modeloTabla.addRow(new Object[]{nombreReceta, estadoAlacena});
+				modeloTabla.addRow(new Object[]{false, nombreReceta, estadoAlacena});
 			}
 		}
 	}
 
+	// marca solo la fila indicada y desmarca las demás; con -1 quedan todas desmarcadas
+	private void marcarSoloUna(int filaAMarcar) {
+		for (int fila = 0; fila < modeloTabla.getRowCount(); fila++) {
+			modeloTabla.setValueAt(fila == filaAMarcar, fila, 0);
+		}
+	}
+
+	// devuelve la posición de la fila marcada, o -1 si no hay ninguna
+	private int obtenerFilaMarcada() {
+		for (int fila = 0; fila < modeloTabla.getRowCount(); fila++) {
+			if (Boolean.TRUE.equals(modeloTabla.getValueAt(fila, 0))) {
+				return fila;
+			}
+		}
+		return -1;
+	}
+
 	private void verRecetaSeleccionada() {
-		int fila = tablaRecetas.getSelectedRow();
+		int fila = obtenerFilaMarcada();
 		if (fila >= 0 && fila < recetasMostradas.size()) {
 			Receta seleccionada = recetasMostradas.get(fila);
 			if (seleccionada != null) {
-				// [NUEVO] Guarda etiqueta seleccionada, abre VentanaReceta como diálogo modal con 'this' y refresca al cerrar
+				//Guarda etiqueta seleccionada, abre VentanaReceta como diálogo modal con 'this' y refresca al cerrar
 				String etiquetaPrevia = chkEtiqueta.isSelected() ? (String) cmbEtiqueta.getSelectedItem() : null;
 				VentanaReceta ventana = new VentanaReceta(this, control, seleccionada, VentanaReceta.Modo.VER);
 				ventana.setVisible(true);

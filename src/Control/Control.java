@@ -7,6 +7,9 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream; // clases para leer y escribir archivos y objetos
 
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+
 import java.util.ArrayList;
 import java.util.List;
 import Logica.Etiqueta;
@@ -21,17 +24,17 @@ import Excepciones.RecetaNoExisteException;
 import Excepciones.RecetaNoValidaException;
 import java.awt.Image;
 
-public class ControlRecetas {
+public class Control {
 
 	private List<Ingrediente> ingredientes;
 	private List<Receta> recetas;
 	private List<Etiqueta> etiquetas;
 	private List<Utensilio> utensilios;
 	private Filtrar estrategiaFiltro; // [Axel] Estrategia activa para aplicar filtros
-  private static ControlRecetas instance; //para el singleton
+  private static Control instance; //para el singleton
   private static final String ARCHIVO = "datos.dat"; //esto guarda el nombre del archivo en un solo lugar, está en la carpeta del proyecto.
 	
-	private ControlRecetas(List<Ingrediente> ingredientes, List<Receta> recetas, List<Etiqueta> etiquetas,
+	private Control(List<Ingrediente> ingredientes, List<Receta> recetas, List<Etiqueta> etiquetas,
 			List<Utensilio> utensilios) {
 		super();
 		this.ingredientes = ingredientes;
@@ -39,9 +42,9 @@ public class ControlRecetas {
 		this.etiquetas = etiquetas;
 		this.utensilios = utensilios;
 	}
-	public static ControlRecetas getInstance() { //para crear las cuestiones por primera vez vacías
+	public static Control getInstance() { //para crear las cuestiones por primera vez vacías
 		if (instance == null) {
-			instance = new ControlRecetas(new ArrayList<>(), new ArrayList<>(),
+			instance = new Control(new ArrayList<>(), new ArrayList<>(),
 					new ArrayList<>(), new ArrayList<>());
 			instance.cargar();
 			Runtime.getRuntime().addShutdownHook(new Thread(() -> instance.guardar()));
@@ -63,7 +66,8 @@ public class ControlRecetas {
                     utensilios = (List<Utensilio>) in.readObject();
                     etiquetas = (List<Etiqueta>) in.readObject();
                     recetas = (List<Receta>) in.readObject();
-            } catch (IOException | ClassNotFoundException e) {
+                    ordenarItems(); //por si el archivo se guardó antes de que se ordenara
+            } catch (Exception e) { 
                     System.err.println("No se pudo cargar el archivo de datos: " + e.getMessage());
                     ingredientes = new ArrayList<>();
                     utensilios = new ArrayList<>();
@@ -76,14 +80,20 @@ public class ControlRecetas {
         }
             
             
-        private void guardar() {
-            try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(ARCHIVO))) {
-                    out.writeObject(ingredientes);
-                    out.writeObject(utensilios);
-                    out.writeObject(etiquetas);
-                    out.writeObject(recetas);
+        public void guardar() {
+            File temporal = new File(ARCHIVO + ".tmp"); //primero se guarda en un archivo aparte
+            try {                                        								//para no dañar datos.dat si algo falla
+                    try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(temporal))) {
+                            out.writeObject(ingredientes);
+                            out.writeObject(utensilios);
+                            out.writeObject(etiquetas);
+                            out.writeObject(recetas);
+                    }
+                    Files.move(temporal.toPath(), new File(ARCHIVO).toPath(),
+                                    StandardCopyOption.REPLACE_EXISTING); 			//si todo salió bien, reemplaza el archivo viejo
             } catch (IOException e) {
-                    System.err.println("No se pudo guardar el archivo de datos: " + e.getMessage());
+                    System.err.println("Upsis, no se pudo guardar el archivo de datos: " + e.getMessage());
+                    temporal.delete();
             }
         }
 
@@ -183,8 +193,8 @@ public class ControlRecetas {
 		receta.getEtiquetas().clear();
 		receta.getEtiquetas().addAll(nuevasEtiquetas);
 		
-		receta.getLineas().clear();
-		receta.getLineas().addAll(nuevasLineas);
+		receta.getIngredientes().clear();
+		receta.getIngredientes().addAll(nuevasLineas);
 		
 		recetas.sort((r1, r2) ->
 		    r1.getNombre().compareToIgnoreCase(r2.getNombre()));
@@ -224,13 +234,22 @@ public class ControlRecetas {
 		}
 		Ingrediente ingrediente = new Ingrediente(limpio);
 		ingredientes.add(ingrediente);
+		ordenarItems(); //se reordena para que el nuevo quede en su lugar alfabético
 	}
 	
-	public void editarIngrediente(int pos, String nombre) throws Exception {
+	public void editIngrediente(int pos, String nombre) throws Exception {
 		if (!verificarExistenciaIngrediente(pos))
 			throw new Exception("Posicion no valida");
+		if (revisarNull(nombre)) //el nombre nuevo no puede quedar vacío
+			throw new Exception("Nombre no valido");
+		String limpio = nombre.trim();
+		for (int i = 0; i < ingredientes.size(); i++) { //no puede repetir el nombre de otro ingrediente
+			if (i != pos && ingredientes.get(i).getNombre().trim().equalsIgnoreCase(limpio))
+				throw new Exception("El ingrediente ya existe");
+		}
 		Ingrediente temp = ingredientes.get(pos);
-		temp.setNombre(nombre);
+		temp.setNombre(limpio);
+		ordenarItems(); //se reordena porque el nombre cambió
 	}
 	
 	public void eliminarIngrediente(int pos) throws Exception {
@@ -243,7 +262,7 @@ public class ControlRecetas {
 		ingredientes.remove(pos);
 	}
 	
-	public void cambiarDisponibleIngrediente(int pos) throws Exception {
+	public void marcarDisponibleIngrediente(int pos) throws Exception {
 		if (!verificarExistenciaIngrediente(pos)) {
 			throw new Exception("Posicion no valida");
 		}
@@ -264,16 +283,25 @@ public class ControlRecetas {
 		}
 		Utensilio temp = new Utensilio(limpio);
 		utensilios.add(temp);
+		ordenarItems(); //se reordena para que el nuevo quede en su lugar alfabético
 	}
 	
 	public void editUtensilio(int pos, String nombre) throws Exception {
-		if (!verificarExisnteciaUtensilios(pos))
+		if (!verificarExistenciaUtensilio(pos))
 			throw new Exception ("Posicion de utensilios no valida");
-		utensilios.get(pos).setNombre(nombre);
+		if (revisarNull(nombre)) //el nombre nuevo no puede quedar vacío
+			throw new Exception ("Nombre del Utensilio no valido");
+		String limpio = nombre.trim();
+		for (int i = 0; i < utensilios.size(); i++) { //no puede repetir el nombre de otro utensilio
+			if (i != pos && utensilios.get(i).getNombre().trim().equalsIgnoreCase(limpio))
+				throw new Exception("El utensilio ya esta");
+		}
+		utensilios.get(pos).setNombre(limpio);
+		ordenarItems(); //se reordena porque el nombre cambió
 	}
 	
 	public void eliminarUtensilio(int pos) throws Exception {
-		if (!verificarExisnteciaUtensilios(pos))
+		if (!verificarExistenciaUtensilio(pos))
 			throw new Exception ("Posicion de utensilios no valida"); //para borrar hay que revisar que el indice sea correcto
 		if (verificarItemUsado(utensilios.get(pos), 2)) {
 			throw new Exception ("No se puede borrar un utensilio usado"); //y que el item no sea usado en una receta
@@ -282,7 +310,7 @@ public class ControlRecetas {
 	}
 	
 	public void marcarDisponibleUtensilio(int pos) throws Exception {
-		if (!verificarExisnteciaUtensilios(pos))
+		if (!verificarExistenciaUtensilio(pos))
 			throw new Exception ("Posicion de utensilios no valida");
 		utensilios.get(pos).setDisponible();
 	}
@@ -292,19 +320,25 @@ public class ControlRecetas {
 		return texto == null || texto.trim().isEmpty();
 	}
 	
+	//ordena ingredientes y utensilios alfabéticamente, como piden los casos de uso de ver lista
+	private void ordenarItems() {
+		ingredientes.sort((i1, i2) -> i1.getNombre().compareToIgnoreCase(i2.getNombre()));
+		utensilios.sort((u1, u2) -> u1.getNombre().compareToIgnoreCase(u2.getNombre()));
+	}
+	
 	private boolean verificarExistenciaIngrediente(int pos) {
 		return pos >= 0 && pos < ingredientes.size();
 	}
 	
-	private boolean verificarExisnteciaUtensilios(int pos) {
+	private boolean verificarExistenciaUtensilio(int pos) {
 		return pos >= 0 && pos < utensilios.size();
 	}
 	
-	private boolean verificarItemUsado(Item item, int caso) { //como ingrediente y utensilio son Item, se hace solo un metodo
+	public boolean verificarItemUsado(Item item, int caso) { //como ingrediente y utensilio son Item, se hace solo un metodo
 															  //para revisar que son usados o no
             if (caso == 1) {
 		for (Receta r : recetas) {
-                    List<Linea> temp = r.getLineas();
+                    List<Linea> temp = r.getIngredientes();
 				for (Linea l : temp) {
 					if (l.getIngrediente() == item)
 						return true;
@@ -363,6 +397,9 @@ public class ControlRecetas {
 				}
 			}
 		}
+	}
+	public List<Etiqueta> verListaEtiquetas() {
+		return etiquetas;
 	}
 
 	// [Axel] Valida si la posición de etiqueta existe
@@ -449,7 +486,7 @@ public class ControlRecetas {
 		if (foto == null) {
 			throw new IllegalArgumentException("Debe haber una fotografía.");
 		}
-		recetas.get(posReceta).setFoto(foto);
+		recetas.get(posReceta).setFotos(foto);
 	}
 
 	// [Axel] Elimina una foto de una receta o lanza FotoNoExisteException
@@ -462,7 +499,7 @@ public class ControlRecetas {
 			throw new FotoNoExisteException("La foto indicada no existe en la receta.");
 		}
 		Receta receta = recetas.get(posReceta);
-		receta.removeFoto(posFoto);
+		receta.removeFotos(posFoto);
 	}
 
 	// [Axel] Cuenta ingredientes y utensilios no disponibles de una receta
@@ -470,7 +507,7 @@ public class ControlRecetas {
 		int faltantes = 0;
 
 		if (receta != null) {
-			List<Linea> lineas = receta.getLineas();
+			List<Linea> lineas = receta.getIngredientes();
 			if (lineas != null) {
 				for (Linea linea : lineas) {
 					if (linea == null || linea.getIngrediente() == null) {

@@ -1,6 +1,6 @@
 package GUI;
 
-import Control.ControlRecetas;
+import Control.Control;
 import Logica.Etiqueta;
 import java.awt.BorderLayout;
 
@@ -15,6 +15,7 @@ import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JList;
+import javax.swing.JComboBox;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -36,7 +37,7 @@ public class PanelEtiquetas extends JPanel {
 	private JButton btnAgregar;
 	private JButton btnEliminar;
 
-	private ControlRecetas control;
+	private Control control;
 	private List<Etiqueta> etiquetasActuales;
 	private boolean editable;
 
@@ -46,7 +47,7 @@ public class PanelEtiquetas extends JPanel {
 		inicializarComponentes();
 	}
 
-	public PanelEtiquetas(ControlRecetas control) {
+	public PanelEtiquetas(Control control) {
 		this.control = control;
 		this.etiquetasActuales = new ArrayList<>();
 		this.editable = true;
@@ -79,8 +80,8 @@ public class PanelEtiquetas extends JPanel {
 
 		panelBotones.setBackground(BLANCO);
 
-		btnEliminar = new JButton("-");
-		btnAgregar = new JButton("+");
+		btnEliminar = new JButton("Eliminar");
+		btnAgregar = new JButton("Agregar");
 
 		estilizarBoton(btnEliminar);
 		estilizarBoton(btnAgregar);
@@ -112,7 +113,7 @@ public class PanelEtiquetas extends JPanel {
 	}
 
 
-	public void setControl(ControlRecetas control) {
+	public void setControl(Control control) {
 		this.control = control;
 	}
 
@@ -152,9 +153,28 @@ public class PanelEtiquetas extends JPanel {
 	private void agregarEtiqueta() {
 		boolean continuar = editable;
 		if (continuar) {
-			String entrada = JOptionPane.showInputDialog(this, "Nombre de la etiqueta:");
-			if (entrada != null) {
-				String limpio = entrada.trim();
+			Control fuente = control;
+			if (fuente == null) {
+			    fuente = Control.getInstance();
+			}
+			JComboBox<String> combo = new JComboBox<>();
+			combo.setEditable(true); //se puede escribir una nueva o elegir una existente
+			for (Etiqueta existente : fuente.verListaEtiquetas()) {
+				if (existente != null && existente.getTag() != null) {
+					String texto = existente.getTag().trim();
+					if (!texto.isEmpty() && !contieneEtiqueta(texto)) { //no se ofrecen las que la receta ya tiene
+						combo.addItem(texto);
+					}
+				}
+			}
+			combo.setSelectedItem("");
+
+			int opcion = JOptionPane.showConfirmDialog(this,
+					new Object[] {"Escribe una etiqueta nueva o elige una existente:", combo},
+					"Agregar etiqueta", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+			if (opcion == JOptionPane.OK_OPTION) {
+				Object escrito = combo.getEditor().getItem(); //lo que se ve en el cuadro, escrito o elegido
+				String limpio = escrito == null ? "" : escrito.toString().trim();
 				if (limpio.isEmpty()) {
 					JOptionPane.showMessageDialog(this, "La etiqueta no puede estar vacía.",
 							"Aviso", JOptionPane.WARNING_MESSAGE);
@@ -177,6 +197,9 @@ public class PanelEtiquetas extends JPanel {
 		if (continuar) {
 			int indice = listaEtiquetas.getSelectedIndex();
 			if (indice >= 0 && indice < etiquetasActuales.size()) {
+				if (!Mensajes.confirmar(this, "¿Quitar la etiqueta " + etiquetasActuales.get(indice).getTag() + "?")) { //se confirma antes de quitarla
+					return;
+				}
 				etiquetasActuales.remove(indice);
 				refrescarLista();
 			}
